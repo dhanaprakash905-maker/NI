@@ -1,0 +1,3606 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AetherLens // Image Tracker & Catalog</title>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <meta name="theme-color" content="#6366f1">
+
+  <!-- Google Authentication & Drive Client Libraries -->
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script src="https://apis.google.com/js/api.js" async defer></script>
+
+  <style>
+    /* ==========================================
+       DESIGN SYSTEM & CSS VARIABLES
+       ========================================== */
+    :root {
+      /* Typography */
+      --font-heading: 'Outfit', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-body: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+
+      /* Dark Theme (Default) */
+      --bg-app: #090d16;
+      --bg-header: rgba(15, 23, 42, 0.65);
+      --bg-card: rgba(30, 41, 59, 0.45);
+      --bg-card-hover: rgba(30, 41, 59, 0.7);
+      --bg-input: rgba(15, 23, 42, 0.6);
+      --border-color: rgba(255, 255, 255, 0.08);
+      --border-hover: rgba(99, 102, 241, 0.3);
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --text-dim: #64748b;
+
+      /* Brand Accent Colors */
+      --primary: #6366f1; /* Indigo */
+      --primary-hover: #4f46e5;
+      --primary-glow: rgba(99, 102, 241, 0.15);
+      --accent: #d946ef; /* Magenta */
+      --accent-glow: rgba(217, 70, 239, 0.15);
+      --success: #10b981; /* Emerald */
+      --warning: #f59e0b; /* Amber */
+      --danger: #ef4444; /* Rose */
+
+      /* Glassmorphism & Elevation */
+      --shadow-sm: 0 2px 8px -1px rgba(0, 0, 0, 0.15);
+      --shadow-md: 0 10px 25px -5px rgba(0, 0, 0, 0.3), 0 8px 10px -6px rgba(0, 0, 0, 0.3);
+      --shadow-lg: 0 20px 40px -15px rgba(0, 0, 0, 0.5);
+      --glass-blur: blur(16px) saturate(180%);
+      --radius-sm: 8px;
+      --radius-md: 14px;
+      --radius-lg: 20px;
+    }
+
+    [data-theme="light"] {
+      /* Light Theme */
+      --bg-app: #f4f6fa;
+      --bg-header: rgba(255, 255, 255, 0.8);
+      --bg-card: rgba(255, 255, 255, 0.7);
+      --bg-card-hover: rgba(255, 255, 255, 0.95);
+      --bg-input: rgba(255, 255, 255, 0.9);
+      --border-color: rgba(0, 0, 0, 0.08);
+      --border-hover: rgba(79, 70, 229, 0.3);
+      --text-main: #0f172a;
+      --text-muted: #475569;
+      --text-dim: #94a3b8;
+
+      --primary: #4f46e5;
+      --primary-hover: #3730a3;
+      --primary-glow: rgba(79, 70, 229, 0.08);
+      --accent: #c026d3;
+      --accent-glow: rgba(192, 38, 211, 0.08);
+
+      --shadow-sm: 0 2px 8px -1px rgba(0, 0, 0, 0.05);
+      --shadow-md: 0 10px 25px -5px rgba(15, 23, 42, 0.08), 0 8px 10px -6px rgba(15, 23, 42, 0.05);
+      --shadow-lg: 0 20px 40px -15px rgba(15, 23, 42, 0.12);
+    }
+
+    /* ==========================================
+       RESET & BASE STYLES
+       ========================================== */
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      transition: background-color 0.25s ease, border-color 0.25s ease, color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    body {
+      background-color: var(--bg-app);
+      color: var(--text-main);
+      font-family: var(--font-body);
+      min-height: 100vh;
+      overflow-x: hidden;
+      line-height: 1.5;
+    }
+
+    input, select, textarea, button {
+      font-family: inherit;
+      color: inherit;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: var(--bg-app);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: var(--border-color);
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: var(--text-dim);
+    }
+
+    /* ==========================================
+       LAYOUT STRUCTURE
+       ========================================== */
+    .app-container {
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+
+    /* HEADER */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: var(--bg-header);
+      backdrop-filter: var(--glass-blur);
+      -webkit-backdrop-filter: var(--glass-blur);
+      border-bottom: 1px solid var(--border-color);
+      padding: 0.85rem 1.5rem;
+    }
+
+    .header-content {
+      max-width: 1600px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    .brand-logo {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      text-decoration: none;
+    }
+
+    .brand-logo svg {
+      width: 2.25rem;
+      height: 2.25rem;
+      color: var(--primary);
+      filter: drop-shadow(0 0 8px var(--primary-glow));
+      animation: spin-pulse 8s linear infinite;
+    }
+
+    @keyframes spin-pulse {
+      0% { transform: rotate(0deg) scale(1); }
+      50% { transform: rotate(180deg) scale(1.06); }
+      100% { transform: rotate(360deg) scale(1); }
+    }
+
+    .brand-title {
+      font-family: var(--font-heading);
+      font-weight: 700;
+      font-size: 1.45rem;
+      letter-spacing: -0.025em;
+      background: linear-gradient(135deg, var(--text-main) 30%, var(--primary) 70%, var(--accent) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .stats-bar {
+      display: flex;
+      align-items: center;
+      gap: 1.25rem;
+      background: rgba(0, 0, 0, 0.15);
+      padding: 0.4rem 1rem;
+      border-radius: var(--radius-lg);
+      border: 1px solid var(--border-color);
+    }
+
+    .stat-item {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-size: 0.825rem;
+      color: var(--text-muted);
+    }
+
+    .stat-item span.count {
+      font-family: var(--font-heading);
+      font-weight: 600;
+      color: var(--text-main);
+      background: var(--border-color);
+      padding: 0.1rem 0.45rem;
+      border-radius: 6px;
+      font-size: 0.75rem;
+    }
+
+    .action-group {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+
+    /* SYNC STATUS BADGE */
+    .sync-status {
+      font-size: 0.775rem;
+      font-weight: 500;
+      padding: 0.35rem 0.75rem;
+      border-radius: 6px;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      background-color: var(--bg-card);
+      color: var(--text-muted);
+      white-space: pre-line;
+      line-height: 1.35;
+      text-align: center;
+      justify-content: center;
+      border: 1px solid var(--border-color);
+    }
+
+    .sync-status.active {
+      background-color: rgba(99, 102, 241, 0.15);
+      color: var(--primary);
+      border-color: rgba(99, 102, 241, 0.3);
+    }
+
+    .sync-status.error {
+      background-color: rgba(239, 68, 68, 0.12);
+      color: var(--danger);
+      border-color: rgba(239, 68, 68, 0.3);
+      cursor: pointer;
+    }
+
+    /* BUTTONS */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+      padding: 0.45rem 0.85rem;
+      border-radius: var(--radius-sm);
+      font-weight: 500;
+      font-size: 0.85rem;
+      cursor: pointer;
+      border: 1px solid transparent;
+      outline: none;
+      white-space: nowrap;
+    }
+
+    .btn-sm {
+      padding: 0.35rem 0.7rem;
+      font-size: 0.8rem;
+    }
+
+    .btn-svg-only {
+      padding: 0.45rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-color);
+      background: var(--bg-card);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .btn-svg-only:hover {
+      border-color: var(--border-hover);
+      color: var(--primary);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--primary) 0%, var(--primary-hover) 100%);
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(99, 102, 241, 0.25);
+    }
+    .btn-primary:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 16px rgba(99, 102, 241, 0.35);
+    }
+
+    .btn-secondary {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      color: var(--text-main);
+    }
+    .btn-secondary:hover {
+      background: var(--bg-card-hover);
+      border-color: var(--border-hover);
+    }
+
+    .btn-accent {
+      background: linear-gradient(135deg, var(--accent) 0%, #c026d3 100%);
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(217, 70, 239, 0.25);
+    }
+    .btn-accent:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 16px rgba(217, 70, 239, 0.35);
+    }
+
+    .btn-danger-text {
+      color: var(--danger) !important;
+    }
+
+    .btn-danger-link {
+      background: transparent;
+      color: var(--danger);
+      font-size: 0.8rem;
+      cursor: pointer;
+      border: none;
+    }
+    .btn-danger-link:hover {
+      text-decoration: underline;
+    }
+
+    button:disabled {
+      opacity: 0.6;
+      cursor: wait;
+      pointer-events: none;
+    }
+
+    /* MAIN CONTAINER */
+    main {
+      flex: 1;
+      max-width: 1600px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 1.25rem 1.5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+
+    /* CONTROL PANEL (Search, Filter, Sort) */
+    .control-panel {
+      background: var(--bg-header);
+      border: 1px solid var(--border-color);
+      padding: 0.85rem 1rem;
+      border-radius: var(--radius-md);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .filters-left {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.65rem;
+      flex: 1;
+      min-width: 280px;
+    }
+
+    .search-wrapper {
+      position: relative;
+      flex: 1;
+      min-width: 200px;
+    }
+
+    .search-wrapper svg {
+      position: absolute;
+      left: 0.75rem;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 1.1rem;
+      height: 1.1rem;
+      color: var(--text-dim);
+      pointer-events: none;
+    }
+
+    .input-search {
+      width: 100%;
+      padding: 0.45rem 0.75rem 0.45rem 2.25rem;
+      border-radius: var(--radius-sm);
+      background: var(--bg-input);
+      border: 1px solid var(--border-color);
+      font-size: 0.875rem;
+    }
+
+    .input-search:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px var(--primary-glow);
+    }
+
+    .select-filter {
+      padding: 0.45rem 2rem 0.45rem 0.75rem;
+      border-radius: var(--radius-sm);
+      background: var(--bg-input);
+      border: 1px solid var(--border-color);
+      font-size: 0.85rem;
+      cursor: pointer;
+      appearance: none;
+      -webkit-appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%2394a3b8'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 0.65rem center;
+      background-size: 0.95rem;
+      min-width: 120px;
+    }
+
+    .select-filter:focus {
+      outline: none;
+      border-color: var(--primary);
+    }
+
+    .filters-right {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+    }
+
+    .view-toggle {
+      display: flex;
+      background: var(--bg-input);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-sm);
+      padding: 2px;
+    }
+
+    .view-btn {
+      background: transparent;
+      border: none;
+      padding: 0.35rem 0.45rem;
+      border-radius: 4px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-dim);
+    }
+
+    .view-btn.active {
+      background: var(--primary);
+      color: #ffffff;
+    }
+
+    /* ==========================================
+       IMAGE GRID / CARD VIEW
+       ========================================== */
+    .catalog-container {
+      display: grid;
+      gap: 1.25rem;
+    }
+
+    .grid-view {
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    }
+
+    .list-view {
+      grid-template-columns: 1fr;
+    }
+
+    /* CARD STYLING */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      height: 380px;
+      box-shadow: var(--shadow-sm);
+      cursor: pointer;
+    }
+
+    .card:hover {
+      background: var(--bg-card-hover);
+      border-color: var(--border-hover);
+      transform: translateY(-4px);
+      box-shadow: var(--shadow-md);
+    }
+
+    .list-view .card {
+      flex-direction: row;
+      height: 90px;
+      align-items: center;
+      padding: 0.5rem 1rem;
+      gap: 1.25rem;
+    }
+
+    /* Card Image Container */
+    .card-img-wrapper {
+      position: relative;
+      width: 100%;
+      height: 200px;
+      overflow: hidden;
+      background: #000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .list-view .card-img-wrapper {
+      width: 74px;
+      height: 74px;
+      border-radius: var(--radius-sm);
+      flex-shrink: 0;
+    }
+
+    .card-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      opacity: 0;
+      transition: opacity 0.4s ease, transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .card-img.loaded {
+      opacity: 1;
+    }
+
+    .card:hover .card-img {
+      transform: scale(1.05);
+    }
+
+    /* Placeholder for Loading or Error */
+    .img-placeholder {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, rgba(30, 41, 59, 0.5) 0%, rgba(15, 23, 42, 0.8) 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      color: var(--text-dim);
+      padding: 1rem;
+      text-align: center;
+      font-size: 0.8rem;
+    }
+
+    .img-placeholder svg {
+      width: 2rem;
+      height: 2rem;
+      color: var(--text-dim);
+    }
+
+    .img-placeholder.error {
+      background: linear-gradient(135deg, rgba(239, 68, 68, 0.1) 0%, rgba(15, 23, 42, 0.9) 100%);
+      color: var(--danger);
+    }
+
+    .img-placeholder.error svg {
+      color: var(--danger);
+    }
+
+    /* Card Action Badges */
+    .card-actions-overlay {
+      position: absolute;
+      top: 0.75rem;
+      right: 0.75rem;
+      display: flex;
+      gap: 0.5rem;
+      opacity: 0;
+      transform: translateY(-5px);
+      transition: all 0.3s ease;
+      z-index: 5;
+    }
+
+    .card:hover .card-actions-overlay {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .list-view .card-actions-overlay {
+      position: relative;
+      top: 0;
+      right: 0;
+      opacity: 1;
+      transform: none;
+      margin-left: auto;
+    }
+
+    .action-icon-btn {
+      background: rgba(15, 23, 42, 0.75);
+      backdrop-filter: blur(4px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      width: 2rem;
+      height: 2rem;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      color: #ffffff;
+      transition: all 0.2s ease;
+    }
+
+    .action-icon-btn:hover {
+      background: var(--primary);
+      transform: scale(1.1);
+    }
+
+    .action-icon-btn.fav-btn.active {
+      color: var(--accent);
+      background: rgba(217, 70, 239, 0.2);
+      border-color: rgba(217, 70, 239, 0.4);
+    }
+
+    .action-icon-btn.fav-btn.active:hover {
+      background: var(--accent);
+      color: #ffffff;
+    }
+
+    /* Card Info Area */
+    .card-info {
+      padding: 1rem 1.25rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+      flex: 1;
+    }
+
+    .list-view .card-info {
+      flex-direction: row;
+      align-items: center;
+      justify-content: flex-start;
+      padding: 0;
+      gap: 1.5rem;
+      width: 100%;
+    }
+
+    .card-title-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 0.5rem;
+    }
+
+    .list-view .card-title-row {
+      flex: 2;
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+
+    .card-title {
+      font-family: var(--font-heading);
+      font-size: 1.05rem;
+      font-weight: 600;
+      color: var(--text-main);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .card-status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      font-size: 0.725rem;
+      font-weight: 600;
+      padding: 0.18rem 0.5rem;
+      border-radius: var(--radius-sm);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .badge-review {
+      background: rgba(245, 158, 11, 0.12);
+      color: var(--warning);
+      border: 1px solid rgba(245, 158, 11, 0.25);
+    }
+
+    .badge-active {
+      background: rgba(16, 185, 129, 0.12);
+      color: var(--success);
+      border: 1px solid rgba(16, 185, 129, 0.25);
+    }
+
+    .badge-archived {
+      background: rgba(148, 163, 184, 0.12);
+      color: var(--text-muted);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+    }
+
+    .card-desc {
+      font-size: 0.825rem;
+      color: var(--text-muted);
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      line-height: 1.4;
+      height: 2.6rem;
+    }
+
+    .list-view .card-desc {
+      flex: 3;
+      height: auto;
+      -webkit-line-clamp: 1;
+      display: block;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+
+    .card-rating-tags {
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+      margin-top: auto;
+    }
+
+    .list-view .card-rating-tags {
+      flex: 2;
+      flex-direction: row;
+      align-items: center;
+      margin-top: 0;
+      gap: 1.5rem;
+      justify-content: flex-end;
+    }
+
+    .rating-stars {
+      display: flex;
+      gap: 0.15rem;
+      color: var(--warning);
+    }
+
+    .rating-stars svg {
+      width: 0.95rem;
+      height: 0.95rem;
+    }
+
+    .rating-stars svg.empty {
+      color: var(--text-dim);
+      opacity: 0.35;
+    }
+
+    .tags-container {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      max-height: 28px;
+      overflow: hidden;
+    }
+
+    .list-view .tags-container {
+      max-height: none;
+      min-width: 130px;
+    }
+
+    .tag-pill {
+      font-size: 0.7rem;
+      font-weight: 500;
+      background: rgba(99, 102, 241, 0.12);
+      color: var(--primary);
+      border: 1px solid rgba(99, 102, 241, 0.18);
+      padding: 0.15rem 0.5rem;
+      border-radius: var(--radius-sm);
+    }
+
+    /* ==========================================
+       SIDEBAR / DETAILS DRAWER
+       ========================================== */
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.6);
+      backdrop-filter: blur(8px);
+      z-index: 200;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s ease;
+    }
+
+    .drawer-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .drawer {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: 100%;
+      max-width: 500px;
+      background: var(--bg-app);
+      border-left: 1px solid var(--border-color);
+      box-shadow: var(--shadow-lg);
+      z-index: 210;
+      transform: translateX(100%);
+      transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .drawer.open {
+      transform: translateX(0);
+    }
+
+    .drawer-header {
+      padding: 1.25rem;
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--bg-header);
+    }
+
+    .drawer-title {
+      font-family: var(--font-heading);
+      font-size: 1.25rem;
+      font-weight: 600;
+    }
+
+    .close-btn {
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .close-btn:hover {
+      color: var(--text-main);
+    }
+
+    .drawer-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 1.5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+
+    .drawer-img-panel {
+      width: 100%;
+      height: 240px;
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      position: relative;
+      background: #000;
+      box-shadow: var(--shadow-md);
+      cursor: zoom-in;
+    }
+
+    .drawer-img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    .drawer-img-overlay-icon {
+      position: absolute;
+      bottom: 0.75rem;
+      right: 0.75rem;
+      background: rgba(15, 23, 42, 0.7);
+      padding: 0.4rem;
+      border-radius: 50%;
+      color: #fff;
+      display: flex;
+    }
+
+    /* Edit Form */
+    .drawer-form {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+
+    .form-group label {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .form-control {
+      padding: 0.55rem 0.75rem;
+      border-radius: var(--radius-sm);
+      background: var(--bg-input);
+      border: 1px solid var(--border-color);
+      color: var(--text-main);
+      font-size: 0.875rem;
+      width: 100%;
+    }
+
+    .form-control:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px var(--primary-glow);
+    }
+
+    textarea.form-control {
+      min-height: 80px;
+      resize: vertical;
+    }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.75rem;
+    }
+
+    /* Interactive Stars */
+    .interactive-stars {
+      display: flex;
+      gap: 0.3rem;
+      color: var(--text-dim);
+      font-size: 1.4rem;
+    }
+
+    .interactive-stars svg {
+      width: 1.4rem;
+      height: 1.4rem;
+      cursor: pointer;
+      transition: transform 0.15s ease, color 0.15s ease;
+    }
+
+    .interactive-stars svg:hover {
+      transform: scale(1.2);
+    }
+
+    .interactive-stars svg.active {
+      color: var(--warning);
+    }
+
+    /* Drawer Footer */
+    .drawer-footer {
+      padding: 1.15rem 1.25rem;
+      border-top: 1px solid var(--border-color);
+      background: var(--bg-header);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    /* ==========================================
+       MODALS
+       ========================================== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.75);
+      backdrop-filter: blur(10px);
+      z-index: 300;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s ease;
+      padding: 1rem;
+    }
+
+    .modal-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .modal {
+      background: var(--bg-app);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      width: 100%;
+      max-width: 550px;
+      max-height: 88vh;
+      box-shadow: var(--shadow-lg);
+      overflow: hidden;
+      transform: scale(0.95);
+      transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .modal-backdrop.open .modal {
+      transform: scale(1);
+    }
+
+    .modal-header {
+      padding: 1rem 1.5rem;
+      background: var(--bg-header);
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-shrink: 0;
+    }
+
+    .modal-body {
+      padding: 1.25rem 1.5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+      overflow-y: auto;
+      flex: 1;
+      min-height: 0;
+    }
+
+    .modal-footer {
+      padding: 1rem 1.5rem;
+      background: var(--bg-header);
+      border-top: 1px solid var(--border-color);
+      display: flex;
+      justify-content: flex-end;
+      gap: 0.75rem;
+      flex-shrink: 0;
+    }
+
+    /* Lightbox Modal Specific */
+    .lightbox-modal {
+      max-width: 90vw;
+      max-height: 90vh;
+      border: none;
+      background: transparent;
+      box-shadow: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    .lightbox-img {
+      max-width: 100%;
+      max-height: 85vh;
+      object-fit: contain;
+      border-radius: var(--radius-md);
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.8);
+    }
+
+    .lightbox-caption {
+      position: absolute;
+      bottom: -2.25rem;
+      color: #ffffff;
+      text-align: center;
+      width: 100%;
+      font-size: 0.95rem;
+      text-shadow: 0 2px 4px rgba(0,0,0,0.8);
+    }
+
+    /* EMPTY STATE */
+    .empty-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1rem;
+      padding: 5rem 2rem;
+      text-align: center;
+      border: 2px dashed var(--border-color);
+      border-radius: var(--radius-lg);
+      margin: 1.5rem 0;
+    }
+
+    .empty-state svg {
+      width: 3.5rem;
+      height: 3.5rem;
+      color: var(--text-dim);
+    }
+
+    .empty-state h3 {
+      font-family: var(--font-heading);
+      font-size: 1.25rem;
+      font-weight: 600;
+    }
+
+    .empty-state p {
+      color: var(--text-muted);
+      max-width: 450px;
+      font-size: 0.875rem;
+      margin-bottom: 0.5rem;
+      line-height: 1.5;
+    }
+
+    /* ==========================================
+       RESPONSIVENESS
+       ========================================== */
+    @media (max-width: 768px) {
+      header {
+        padding: 0.75rem 1rem;
+      }
+      .header-content {
+        gap: 0.75rem;
+      }
+      .stats-bar {
+        order: 3;
+        width: 100%;
+        justify-content: space-around;
+        font-size: 0.75rem;
+      }
+      .action-group {
+        width: 100%;
+        justify-content: flex-start;
+      }
+      main {
+        padding: 1rem;
+      }
+      .control-panel {
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .filters-left {
+        flex-direction: column;
+      }
+      .filters-right {
+        justify-content: space-between;
+      }
+      .drawer {
+        max-width: 100%;
+      }
+      .list-view .card {
+        flex-direction: column;
+        height: auto;
+        padding: 1rem;
+        align-items: stretch;
+        gap: 1rem;
+      }
+      .list-view .card-img-wrapper {
+        width: 100%;
+        height: 180px;
+      }
+      .list-view .card-info {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.75rem;
+      }
+      .list-view .card-rating-tags {
+        flex-direction: row;
+        justify-content: space-between;
+      }
+      .list-view .card-actions-overlay {
+        position: absolute;
+        top: 1.5rem;
+        right: 1.5rem;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="app-container">
+
+    <!-- ==========================================
+         HEADER
+         ========================================== -->
+    <header>
+      <div class="header-content">
+        <a href="#" class="brand-logo">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+            <circle cx="12" cy="12" r="10" />
+            <circle cx="12" cy="12" r="3" />
+            <path d="M12 2v4M12 18v4M2 12h4M18 12h4" />
+          </svg>
+          <span class="brand-title">AETHER LENS</span>
+        </a>
+
+        <!-- Live Stats Dashboard -->
+        <div class="stats-bar">
+          <div class="stat-item" title="Total Active Images">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" style="width: 0.95rem; height: 0.95rem;">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+            </svg>
+            Images <span id="stat-total" class="count">0</span>
+          </div>
+          <div class="stat-item" title="Favorite Items">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 24 24" style="width: 0.95rem; height: 0.95rem; color: var(--accent);">
+              <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+            </svg>
+            Favorites <span id="stat-favs" class="count">0</span>
+          </div>
+          <div class="stat-item" title="Unique Categorized Tags">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" style="width: 0.95rem; height: 0.95rem;">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M7 20l4-16m2 16l4-16M6 9h14M4 15h14" />
+            </svg>
+            Tags <span id="stat-tags" class="count">0</span>
+          </div>
+        </div>
+
+        <!-- Action Panel Buttons & Google Drive Sync Badge -->
+        <div class="action-group">
+          <!-- Theme Toggle -->
+          <button id="theme-toggle-btn" class="btn-svg-only" title="Toggle Light/Dark Theme">
+            <svg id="theme-sun" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" style="width: 1.15rem; height: 1.15rem; display: none;">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364-6.364l-.707.707M6.343 17.657l-.707.707m12.728 0l-.707-.707M6.343 6.343l-.707-.707M12 8a4 4 0 100 8 4 4 0 000-8z" />
+            </svg>
+            <svg id="theme-moon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" style="width: 1.15rem; height: 1.15rem;">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+            </svg>
+          </button>
+
+          <button id="btn-export" class="btn btn-secondary btn-sm" onclick="exportData()" title="Export as JSON file">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" style="width: 1rem; height: 1rem;">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            Export
+          </button>
+
+          <button id="btn-import-modal" class="btn btn-secondary btn-sm" onclick="triggerImportModal()" title="Import from JSON file">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" style="width: 1rem; height: 1rem;">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+            </svg>
+            Import
+          </button>
+
+          <button id="btn-bulk" class="btn btn-accent btn-sm" onclick="openBulkModal()" title="Paste multiple links at once">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" style="width: 1rem; height: 1rem;">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+            </svg>
+            Bulk Add
+          </button>
+
+          <button id="btn-add-single" class="btn btn-primary btn-sm" onclick="openAddSingleModal()" title="Add a single image link">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" style="width: 1rem; height: 1rem;">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3m0 0v3m0-3h3m-3 0H9m12 0a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            Add Image
+          </button>
+
+          <!-- Google Drive Connect Button -->
+          <button id="authBtn" class="btn btn-primary btn-sm" onclick="handleAuthClick()">Connect Drive</button>
+
+          <!-- Sync Status Indicator (Inline right-most element) -->
+          <div id="syncStatusIndicator" class="sync-status" style="display: none;"></div>
+        </div>
+      </div>
+    </header>
+
+    <!-- ==========================================
+         MAIN CONTENT
+         ========================================== -->
+    <main>
+
+      <!-- Control Filters Bar -->
+      <div class="control-panel">
+
+        <div class="filters-left">
+          <!-- Search -->
+          <div class="search-wrapper">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+            <input type="text" id="search-input" class="input-search" placeholder="Search by title, description or tags..." oninput="handleSearchInput(event)">
+          </div>
+
+          <!-- Tag Filter -->
+          <select id="filter-tag" class="select-filter" onchange="handleTagFilterChange(event)">
+            <option value="">All Tags</option>
+          </select>
+
+          <!-- Status Filter -->
+          <select id="filter-status" class="select-filter" onchange="handleStatusFilterChange(event)">
+            <option value="">All Statuses</option>
+            <option value="To Review">To Review</option>
+            <option value="Active">Active</option>
+            <option value="Archived">Archived</option>
+          </select>
+
+          <!-- Rating Filter -->
+          <select id="filter-rating" class="select-filter" onchange="handleRatingFilterChange(event)">
+            <option value="">All Ratings</option>
+            <option value="5">⭐⭐⭐⭐⭐ (5 Stars)</option>
+            <option value="4">⭐⭐⭐⭐ & Up</option>
+            <option value="3">⭐⭐⭐ & Up</option>
+            <option value="2">⭐⭐ & Up</option>
+            <option value="1">⭐ & Up</option>
+          </select>
+        </div>
+
+        <div class="filters-right">
+          <!-- Sort Dropdown -->
+          <select id="sort-select" class="select-filter" style="min-width: 150px;" onchange="handleSortChange(event)">
+            <option value="dateAdded-desc">Newest Added</option>
+            <option value="dateAdded-asc">Oldest Added</option>
+            <option value="rating-desc">Highest Rated</option>
+            <option value="title-asc">Title (A - Z)</option>
+            <option value="title-desc">Title (Z - A)</option>
+          </select>
+
+          <!-- Grid/List View Toggles -->
+          <div class="view-toggle">
+            <button id="view-grid-btn" class="view-btn active" title="Switch to Grid View" onclick="setViewMode('grid')">
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" style="width: 1.05rem; height: 1.05rem;">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
+              </svg>
+            </button>
+            <button id="view-list-btn" class="view-btn" title="Switch to List View" onclick="setViewMode('list')">
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" style="width: 1.05rem; height: 1.05rem;">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Empty State -->
+      <div id="empty-state" class="empty-state" style="display: none;">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+        </svg>
+        <h3>No Images Tracked</h3>
+        <p>Start organizing your image collection. You can add images individually, bulk-import multiple URLs or local files, or initialize with our curated database of 50 sample high-res photos.</p>
+        <div style="display: flex; gap: 0.75rem; margin-top: 1rem; flex-wrap: wrap; justify-content: center;">
+          <button class="btn btn-accent" onclick="loadSampleDataHandler()">⚡ Load 50 Sample Images</button>
+          <button class="btn btn-primary" onclick="openAddSingleModal()">Add First Image</button>
+        </div>
+      </div>
+
+      <!-- Active Catalog Layout -->
+      <div id="catalog-container" class="catalog-container grid-view">
+        <!-- Image cards injected dynamically -->
+      </div>
+
+      <!-- Clear database utility -->
+      <div style="display: flex; justify-content: center; margin-top: 1.5rem;">
+        <button id="btn-clear-db" class="btn-danger-link" onclick="clearAllData()">⚠️ Wipe All Saved Data</button>
+      </div>
+
+    </main>
+  </div>
+
+  <!-- ==========================================
+       SIDEBAR / DETAILS DRAWER
+       ========================================== -->
+  <div id="drawer-backdrop" class="drawer-backdrop" onclick="closeDetailsDrawer()"></div>
+  <div id="details-drawer" class="drawer">
+    <div class="drawer-header">
+      <h3 class="drawer-title">Image Details</h3>
+      <button class="close-btn" onclick="closeDetailsDrawer()" title="Close Drawer">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" style="width: 1.4rem; height: 1.4rem;">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+
+    <div class="drawer-body">
+      <!-- Image Panel -->
+      <div id="drawer-img-click" class="drawer-img-panel" onclick="openLightboxFromDrawer()" title="Click to view fullscreen">
+        <img id="drawer-image" class="drawer-img" src="" alt="Detail view">
+        <div class="drawer-img-overlay-icon">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" style="width: 1rem; height: 1rem;">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v6m4-3H6" />
+          </svg>
+        </div>
+      </div>
+
+      <!-- Edit Form -->
+      <form id="drawer-form" class="drawer-form" onsubmit="event.preventDefault(); saveDrawerDetails();">
+        <input type="hidden" id="edit-id">
+
+        <div class="form-group">
+          <label for="edit-title">Image Title</label>
+          <input type="text" id="edit-title" class="form-control" required placeholder="Give this image a name...">
+        </div>
+
+        <div class="form-group">
+          <label for="edit-url">Image URL</label>
+          <input type="url" id="edit-url" class="form-control" required placeholder="https://example.com/image.jpg">
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="edit-status">Status</label>
+            <select id="edit-status" class="form-control">
+              <option value="To Review">To Review</option>
+              <option value="Active">Active</option>
+              <option value="Archived">Archived</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label>Rating</label>
+            <div id="edit-stars" class="interactive-stars">
+              <!-- Rendered dynamically -->
+            </div>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="edit-tags">Tags (Comma Separated)</label>
+          <input type="text" id="edit-tags" class="form-control" placeholder="e.g. nature, wallpaper, sky">
+        </div>
+
+        <div class="form-group">
+          <label for="edit-notes">Notes & Description</label>
+          <textarea id="edit-notes" class="form-control" placeholder="Add thoughts, description or context here..."></textarea>
+        </div>
+      </form>
+    </div>
+
+    <div class="drawer-footer">
+      <button class="btn btn-secondary" style="border-color: var(--danger); color: var(--danger);" onclick="deleteDrawerItem()">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" style="width: 1rem; height: 1rem;">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+        </svg>
+        Delete
+      </button>
+
+      <div style="display: flex; gap: 0.5rem;">
+        <button class="btn btn-secondary" onclick="closeDetailsDrawer()">Cancel</button>
+        <button class="btn btn-primary" onclick="saveDrawerDetails()">Save Changes</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==========================================
+       MODAL: ADD SINGLE IMAGE
+       ========================================== -->
+  <div id="modal-add-single" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 class="brand-title" style="font-size: 1.2rem;">Add New Image</h3>
+        <button class="close-btn" onclick="toggleModal(modalAddSingle, false)">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" style="width: 1.25rem; height: 1.25rem;">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <form id="add-single-form" class="drawer-form" onsubmit="event.preventDefault(); submitSingleImage();">
+          <div class="form-group">
+            <label for="add-url">Image URL</label>
+            <input type="url" id="add-url" class="form-control" placeholder="https://images.unsplash.com/photo-...">
+          </div>
+
+          <div style="display: flex; align-items: center; gap: 0.75rem; margin: 0.15rem 0;">
+            <div style="flex: 1; height: 1px; background: var(--border-color);"></div>
+            <span style="font-size: 0.75rem; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.05em;">or</span>
+            <div style="flex: 1; height: 1px; background: var(--border-color);"></div>
+          </div>
+
+          <div class="form-group">
+            <label for="add-file-input">Upload From Device</label>
+            <input type="file" id="add-file-input" accept="image/*" class="form-control" style="padding: 0.35rem;" onchange="handleAddFileInput(event)">
+            <div id="add-file-preview-wrap" style="display: none; margin-top: 0.5rem;">
+              <img id="add-file-preview" src="" alt="Upload preview" style="max-width: 100%; max-height: 140px; border-radius: var(--radius-sm); border: 1px solid var(--border-color); object-fit: contain; display: block;">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="add-title">Title</label>
+            <input type="text" id="add-title" class="form-control" placeholder="Leave blank to auto-detect from filename">
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="add-status">Status</label>
+              <select id="add-status" class="form-control">
+                <option value="To Review" selected>To Review</option>
+                <option value="Active">Active</option>
+                <option value="Archived">Archived</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Rating</label>
+              <div id="add-stars" class="interactive-stars">
+                <!-- Rendered dynamically -->
+              </div>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="add-tags">Tags (Comma Separated)</label>
+            <input type="text" id="add-tags" class="form-control" placeholder="e.g. nature, wallpaper, sky">
+          </div>
+
+          <div class="form-group">
+            <label for="add-notes">Description / Notes</label>
+            <textarea id="add-notes" class="form-control" placeholder="Optional details..."></textarea>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="toggleModal(modalAddSingle, false)">Cancel</button>
+        <button class="btn btn-primary" onclick="submitSingleImage()">Add to Library</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==========================================
+       MODAL: BULK ADD LINKS
+       ========================================== -->
+  <div id="modal-bulk" class="modal-backdrop">
+    <div class="modal" style="max-width: 600px;">
+      <div class="modal-header">
+        <h3 class="brand-title" style="font-size: 1.2rem;">Bulk Add Image Links</h3>
+        <button class="close-btn" onclick="toggleModal(modalBulk, false)">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" style="width: 1.25rem; height: 1.25rem;">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 0.5rem;">
+          Paste image URLs below, one link per line, or select multiple files from your device.
+        </p>
+        <div class="form-group">
+          <label for="bulk-textarea">Paste URLs Here (one per line)</label>
+          <textarea id="bulk-textarea" class="form-control" style="min-height: 120px; font-family: monospace; font-size: 0.8rem;" placeholder="https://example.com/image1.jpg&#10;https://example.com/image2.png&#10;..."></textarea>
+        </div>
+
+        <div style="display: flex; align-items: center; gap: 0.75rem; margin: 0.15rem 0;">
+          <div style="flex: 1; height: 1px; background: var(--border-color);"></div>
+          <span style="font-size: 0.75rem; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.05em;">or</span>
+          <div style="flex: 1; height: 1px; background: var(--border-color);"></div>
+        </div>
+
+        <div class="form-group">
+          <label for="bulk-file-input">Upload Multiple Images From Device</label>
+          <input type="file" id="bulk-file-input" accept="image/*" multiple class="form-control" style="padding: 0.35rem;" onchange="handleBulkFileInput(event)">
+          <div id="bulk-file-count" style="font-size: 0.75rem; color: var(--text-muted); margin-top: 0.35rem;"></div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="bulk-status">Default Status</label>
+            <select id="bulk-status" class="form-control">
+              <option value="To Review">To Review</option>
+              <option value="Active" selected>Active</option>
+              <option value="Archived">Archived</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="bulk-tags">Default Tags (Comma Separated)</label>
+            <input type="text" id="bulk-tags" class="form-control" placeholder="e.g. bulk-import, artwork">
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="toggleModal(modalBulk, false)">Cancel</button>
+        <button class="btn btn-accent" onclick="submitBulkImport()">⚡ Import All</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==========================================
+       MODAL: JSON IMPORT
+       ========================================== -->
+  <div id="modal-import" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 class="brand-title" style="font-size: 1.2rem;">Import Library JSON</h3>
+        <button class="close-btn" onclick="toggleModal(modalImport, false)">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" style="width: 1.25rem; height: 1.25rem;">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 0.5rem;">
+          Select a previously exported JSON backup file or paste its JSON text content directly.
+        </p>
+
+        <div class="form-group" style="margin-bottom: 0.75rem;">
+          <label for="import-file-input">Upload JSON Backup File</label>
+          <input type="file" id="import-file-input" accept=".json" class="form-control" style="padding: 0.35rem;" onchange="handleJsonFileSelect(event)">
+        </div>
+
+        <div class="form-group">
+          <label for="import-textarea">Or Paste JSON Data Content</label>
+          <textarea id="import-textarea" class="form-control" style="min-height: 160px; font-family: monospace; font-size: 0.8rem;" placeholder='[{"title":"...","url":"...","rating":5,"status":"Active","tags":["nature"]}]'></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="toggleModal(modalImport, false)">Cancel</button>
+        <button class="btn btn-primary" onclick="submitJsonRestore()">Restore Data</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==========================================
+       MODAL: LIGHTBOX / FULLSCREEN PREVIEW
+       ========================================== -->
+  <div id="modal-lightbox" class="modal-backdrop" style="background: rgba(0,0,0,0.92);" onclick="handleLightboxBackdropClick(event)">
+    <button class="close-btn" style="position: absolute; top: 1.5rem; right: 1.5rem; color: #fff; z-index: 350; background: rgba(0,0,0,0.5); padding: 0.5rem; border-radius: 50%;" onclick="toggleModal(modalLightbox, false)">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" style="width: 1.5rem; height: 1.5rem;">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+      </svg>
+    </button>
+    <div class="lightbox-modal">
+      <img id="lightbox-image" class="lightbox-img" src="" alt="Fullscreen preview">
+      <div id="lightbox-caption" class="lightbox-caption"></div>
+    </div>
+  </div>
+
+  <!-- ==========================================
+       JAVASCRIPT APPLICATION & SYNC LOGIC
+       ========================================== -->
+  <script>
+    // =========================================================================
+    // SECTION 1: DATA ENVELOPE ARCHITECTURE & INDEXEDDB PERSISTENCE
+    // =========================================================================
+    const DB_NAME = 'imagetracker_app_db';
+    const DB_VERSION = 1;
+    const RECORDS_STORE = 'records';
+
+    // Unique Sandboxed Cloud Storage File Configuration
+    const MAIN_BACKUP_FILENAME = 'image_tracker_backup.gz';         // Non-image envelopes (settings, tags)
+    const IMAGE_FILE_PREFIX = 'img_';                               // Prefix for individual image files
+    const DELETED_IMAGES_FILENAME = 'image_tracker_deleted_images.gz'; // Deletion registry
+    const EXPORT_FILENAME = 'image_tracker_export.json';
+    const GZ_EXT = '.gz';
+
+    // LocalStorage Sandboxed Keys
+    const LS_KEY_LINKED = 'imagetracker_has_linked_google';
+    const LS_KEY_TOKEN = 'imagetracker_google_access_token';
+    const LS_KEY_EXPIRY = 'imagetracker_google_token_expiry';
+    const LS_KEY_DELETED = 'imagetracker_deleted_images_log';
+
+    let dbInstance = null;
+    let databaseArray = []; // Unified container for all active data envelopes (images + settings)
+
+    // Maps to track cloud file IDs, sync timestamps & deleted images
+    let mainBackupFileId = null;
+    let deletedImagesFileId = null;
+    let cloudImageFilesMap = new Map(); // recordId -> { id, name, modifiedTime }
+    let localImageUploadTracker = new Map(); // recordId -> lastUploadedUpdatedAt
+    let localDeletedImagesMap = new Map(); // imageRecordId -> deletedAt timestamp
+
+    // 50 CURATED SAMPLE IMAGES (DETERMINISTIC INITIALIZATION)
+    const SAMPLE_IMAGES = [
+      { id: "sample_img_1", title: "Misty Pine Forest", url: "https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=800&q=80", description: "Sun rays breaking through a dense, foggy pine forest in early morning.", status: "Active", rating: 5, tags: ["nature", "forest", "wallpaper", "misty"], favorite: true },
+      { id: "sample_img_2", title: "Majestic Mountain Peaks", url: "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=800&q=80", description: "Epic aerial view of snow-covered mountain peaks piercing through clouds.", status: "Active", rating: 4, tags: ["nature", "mountains", "landscape", "adventure"], favorite: false },
+      { id: "sample_img_3", title: "Golden Desert Dunes", url: "https://images.unsplash.com/photo-1509316975850-ff9c5edd0cd9?auto=format&fit=crop&w=800&q=80", description: "Undulating sand dunes glowing gold under a bright afternoon sun.", status: "To Review", rating: 3, tags: ["nature", "desert", "minimal", "warm"], favorite: false },
+      { id: "sample_img_4", title: "Tropical Beach Paradise", url: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=800&q=80", description: "Perfect white-sand shoreline lined with palm trees and crystal-clear turquoise waters.", status: "Active", rating: 5, tags: ["nature", "beach", "summer", "ocean"], favorite: true },
+      { id: "sample_img_5", title: "Autumn Maple Canopy", url: "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=800&q=80", description: "Looking up through bright red and orange autumn leaves in a forest.", status: "Active", rating: 4, tags: ["nature", "autumn", "trees", "vibrant"], favorite: false },
+      { id: "sample_img_6", title: "Aurora Borealis Night", url: "https://images.unsplash.com/photo-1531366936337-7c912a4589a7?auto=format&fit=crop&w=800&q=80", description: "Stunning green northern lights dancing above a snowy mountain lake.", status: "Active", rating: 5, tags: ["nature", "aurora", "night", "sky"], favorite: true },
+      { id: "sample_img_7", title: "Cyberpunk Tokyo Alley", url: "https://images.unsplash.com/photo-1509198397868-475647b2a1e5?auto=format&fit=crop&w=800&q=80", description: "Vibrant neon signs reflecting on wet pavement in a futuristic narrow alley.", status: "Active", rating: 5, tags: ["urban", "neon", "cyberpunk", "tokyo"], favorite: true },
+      { id: "sample_img_8", title: "Futuristic Highrise Skyline", url: "https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=800&q=80", description: "Glass skyscraper towering into a clear blue sky reflecting clouds.", status: "Active", rating: 4, tags: ["architecture", "modern", "skyscraper", "city"], favorite: false },
+      { id: "sample_img_9", title: "Dramatic Waterfall Cascade", url: "https://images.unsplash.com/photo-1432405972618-c60b0225b8f9?auto=format&fit=crop&w=800&q=80", description: "Powerful waterfall thundering into a deep turquoise pool surrounded by mossy rocks.", status: "Active", rating: 4, tags: ["nature", "waterfall", "water", "landscape"], favorite: false },
+      { id: "sample_img_10", title: "Starry Milky Way", url: "https://images.unsplash.com/photo-1506703719100-a0f3a48c0f86?auto=format&fit=crop&w=800&q=80", description: "Dense galaxy core stretched across a crystal-clear dark desert sky.", status: "Active", rating: 5, tags: ["nature", "astronomy", "space", "stars"], favorite: true },
+      { id: "sample_img_11", title: "Lush Lavender Fields", url: "https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=800&q=80", description: "Endless purple rows of blooming lavender under a golden sunset in Provence.", status: "Active", rating: 4, tags: ["nature", "flowers", "purple", "field"], favorite: false },
+      { id: "sample_img_12", title: "Emerald Highland Valley", url: "https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=800&q=80", description: "Winding river cutting through vibrant green hills and peaceful mountain valleys.", status: "Active", rating: 4, tags: ["nature", "valley", "green", "landscape"], favorite: false },
+      { id: "sample_img_13", title: "Red Fox in Winter", url: "https://images.unsplash.com/photo-1474511320723-9a56873ee008?auto=format&fit=crop&w=800&q=80", description: "Curious orange fox standing in deep white snow looking toward the camera.", status: "Active", rating: 5, tags: ["animals", "fox", "wildlife", "winter"], favorite: true },
+      { id: "sample_img_14", title: "Majestic Humpback Whale", url: "https://images.unsplash.com/photo-1568430462989-44163eb1752f?auto=format&fit=crop&w=800&q=80", description: "Whale tail fluking gracefully above the deep blue ocean surface.", status: "Active", rating: 5, tags: ["animals", "whale", "ocean", "marine"], favorite: false },
+      { id: "sample_img_15", title: "Vibrant Tropical Chameleon", url: "https://images.unsplash.com/photo-1504450758481-7338eba7524a?auto=format&fit=crop&w=800&q=80", description: "Close-up macro of a colorful green, yellow, and blue chameleon gripping a branch.", status: "Active", rating: 4, tags: ["animals", "reptile", "macro", "colorful"], favorite: false }
+    ];
+
+    // Local Deleted Images Persistence
+    function loadLocalDeletedImages() {
+      try {
+        const raw = localStorage.getItem(LS_KEY_DELETED);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (typeof parsed === 'object' && parsed !== null) {
+            localDeletedImagesMap = new Map(Object.entries(parsed).map(([k, v]) => [k, Number(v)]));
+          }
+        }
+      } catch (e) {
+        console.error("Failed to load local deleted images log:", e);
+        localDeletedImagesMap = new Map();
+      }
+    }
+
+    function saveLocalDeletedImages() {
+      try {
+        const obj = Object.fromEntries(localDeletedImagesMap);
+        localStorage.setItem(LS_KEY_DELETED, JSON.stringify(obj));
+      } catch (e) {
+        console.error("Failed to save local deleted images log:", e);
+      }
+    }
+
+    // Open IndexedDB
+    function openDB() {
+      return new Promise((resolve, reject) => {
+        if (dbInstance) return resolve(dbInstance);
+        const request = indexedDB.open(DB_NAME, DB_VERSION);
+
+        request.onupgradeneeded = (event) => {
+          const db = event.target.result;
+          if (!db.objectStoreNames.contains(RECORDS_STORE)) {
+            db.createObjectStore(RECORDS_STORE, { keyPath: 'id' });
+          }
+        };
+
+        request.onsuccess = (event) => {
+          dbInstance = event.target.result;
+          resolve(dbInstance);
+        };
+
+        request.onerror = (event) => {
+          if (event.target.error && event.target.error.name === 'VersionError') {
+            const retryReq = indexedDB.open(DB_NAME);
+            retryReq.onsuccess = (e) => {
+              dbInstance = e.target.result;
+              resolve(dbInstance);
+            };
+            retryReq.onerror = (e) => reject(e.target.error);
+          } else {
+            reject(event.target.error);
+          }
+        };
+      });
+    }
+
+    // Load Local Envelopes from IndexedDB
+    async function loadLocalData() {
+      try {
+        loadLocalDeletedImages();
+        const db = await openDB();
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction(RECORDS_STORE, 'readonly');
+          const store = tx.objectStore(RECORDS_STORE);
+          const req = store.getAll();
+          req.onsuccess = () => {
+            const allLoaded = req.result || [];
+            // Filter out any image recorded as deleted
+            databaseArray = allLoaded.filter(r => {
+              if (isImageRecord(r) && (r.deleted || localDeletedImagesMap.has(r.id))) {
+                return false;
+              }
+              return true;
+            });
+            resolve(databaseArray);
+          };
+          req.onerror = () => reject(req.error);
+        });
+      } catch (err) {
+        console.error("IndexedDB read failure:", err);
+        databaseArray = [];
+        return [];
+      }
+    }
+
+    // Save Local Envelopes to IndexedDB
+    async function saveLocalData(data = databaseArray) {
+      try {
+        const db = await openDB();
+        const tx = db.transaction(RECORDS_STORE, 'readwrite');
+        const store = tx.objectStore(RECORDS_STORE);
+        store.clear();
+        data.forEach(r => {
+          if (isImageRecord(r) && (r.deleted || localDeletedImagesMap.has(r.id))) {
+            return;
+          }
+          store.put(r);
+        });
+        return new Promise((resolve, reject) => {
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        });
+      } catch (err) {
+        console.error("IndexedDB write failure:", err);
+      }
+    }
+
+    // Helper: Distinguish Image Records from Settings/Config Envelopes
+    function isImageRecord(record) {
+      if (!record) return false;
+      if (record.table === 'images' || record.table === 'photos' || record.table === 'media') return true;
+      if (record.data && (record.data.imageData || record.data.dataUrl || record.data.url)) return true;
+      return false;
+    }
+
+    // Helper: Generate cloud filename for an image record
+    function getImageFilename(recordId) {
+      return `${IMAGE_FILE_PREFIX}${encodeURIComponent(recordId)}${GZ_EXT}`;
+    }
+
+    // Helper: Extract record ID from image cloud filename
+    function getRecordIdFromImageFilename(filename) {
+      if (!filename || !filename.startsWith(IMAGE_FILE_PREFIX) || !filename.endsWith(GZ_EXT)) return null;
+      const raw = filename.slice(IMAGE_FILE_PREFIX.length, -GZ_EXT.length);
+      try {
+        return decodeURIComponent(raw);
+      } catch (e) {
+        return raw;
+      }
+    }
+
+    // Native Gzip Stream Compression Helpers
+    async function compressString(str) {
+      const blob = new Blob([str], { type: 'application/json' });
+      const compressedStream = blob.stream().pipeThrough(new CompressionStream('gzip'));
+      return await new Response(compressedStream).blob();
+    }
+
+    async function decompressBlob(blob) {
+      const ds = new DecompressionStream('gzip');
+      const decompressedStream = blob.stream().pipeThrough(ds);
+      return await new Response(decompressedStream).text();
+    }
+
+    // Field-level Timestamp & Merge Helpers
+    function getFieldTimestamp(record, key) {
+      if (!record) return 0;
+      if (record.updatedKeys && typeof record.updatedKeys[key] === 'number') {
+        return record.updatedKeys[key];
+      }
+      return typeof record.updatedAt === 'number' ? record.updatedAt : 0;
+    }
+
+    function mergeRecords(localItem, cloudItem) {
+      if (!localItem) return cloudItem;
+      if (!cloudItem) return localItem;
+
+      const localKeys = localItem.data ? Object.keys(localItem.data) : [];
+      const cloudKeys = cloudItem.data ? Object.keys(cloudItem.data) : [];
+      const allDataKeys = new Set([...localKeys, ...cloudKeys]);
+
+      const mergedData = {};
+      const mergedUpdatedKeys = {};
+
+      allDataKeys.forEach(k => {
+        const localTS = getFieldTimestamp(localItem, k);
+        const cloudTS = getFieldTimestamp(cloudItem, k);
+        if (localTS >= cloudTS) {
+          if (localItem.data && k in localItem.data) mergedData[k] = localItem.data[k];
+          else if (cloudItem.data && k in cloudItem.data) mergedData[k] = cloudItem.data[k];
+          mergedUpdatedKeys[k] = localTS;
+        } else {
+          if (cloudItem.data && k in cloudItem.data) mergedData[k] = cloudItem.data[k];
+          else if (localItem.data && k in localItem.data) mergedData[k] = localItem.data[k];
+          mergedUpdatedKeys[k] = cloudTS;
+        }
+      });
+
+      const localDelTS = getFieldTimestamp(localItem, 'deleted');
+      const cloudDelTS = getFieldTimestamp(cloudItem, 'deleted');
+      let mergedDeleted = false;
+      if (localDelTS >= cloudDelTS) {
+        mergedDeleted = !!localItem.deleted;
+        mergedUpdatedKeys['deleted'] = localDelTS;
+      } else {
+        mergedDeleted = !!cloudItem.deleted;
+        mergedUpdatedKeys['deleted'] = cloudDelTS;
+      }
+
+      const tsValues = Object.values(mergedUpdatedKeys);
+      const maxTS = tsValues.length > 0 ? Math.max(...tsValues) : 0;
+      const mergedUpdatedAt = Math.max(localItem.updatedAt || 0, cloudItem.updatedAt || 0, maxTS);
+
+      return {
+        id: localItem.id || cloudItem.id,
+        table: localItem.table || cloudItem.table,
+        updatedAt: mergedUpdatedAt,
+        deleted: mergedDeleted,
+        data: mergedData,
+        updatedKeys: mergedUpdatedKeys
+      };
+    }
+
+    function isLocalNewerInMerge(localItem, cloudItem) {
+      if (!cloudItem) return true;
+      if (!localItem) return false;
+      const localDelTS = getFieldTimestamp(localItem, 'deleted');
+      const cloudDelTS = getFieldTimestamp(cloudItem, 'deleted');
+      if (localDelTS > cloudDelTS) return true;
+      if (localDelTS < cloudDelTS) return false;
+
+      const allKeys = new Set([...Object.keys(localItem.data || {}), ...Object.keys(cloudItem.data || {})]);
+      let hasLocalNewer = false;
+      for (const k of allKeys) {
+        const lTS = getFieldTimestamp(localItem, k);
+        const cTS = getFieldTimestamp(cloudItem, k);
+        if (lTS > cTS) hasLocalNewer = true;
+        if (lTS < cTS) return false;
+      }
+      if (hasLocalNewer) return true;
+      return (localItem.updatedAt || 0) > (cloudItem.updatedAt || 0);
+    }
+
+    // =========================================================================
+    // STATE & UI MANAGEMENT
+    // =========================================================================
+    let state = {
+      viewMode: 'grid', // 'grid' | 'list'
+      filters: {
+        search: '',
+        tag: '',
+        status: '',
+        rating: 0
+      },
+      sort: 'dateAdded-desc',
+      theme: 'dark',
+      activeEditStars: 0,
+      activeAddStars: 0
+    };
+
+    // DOM Elements
+    const catalogContainer = document.getElementById('catalog-container');
+    const emptyState = document.getElementById('empty-state');
+    const statTotal = document.getElementById('stat-total');
+    const statFavs = document.getElementById('stat-favs');
+    const statTags = document.getElementById('stat-tags');
+    const filterTag = document.getElementById('filter-tag');
+
+    // Modals
+    const modalAddSingle = document.getElementById('modal-add-single');
+    const modalBulk = document.getElementById('modal-bulk');
+    const modalImport = document.getElementById('modal-import');
+    const modalLightbox = document.getElementById('modal-lightbox');
+    const detailsDrawer = document.getElementById('details-drawer');
+    const drawerBackdrop = document.getElementById('drawer-backdrop');
+
+    // Theme Elements
+    const themeToggleBtn = document.getElementById('theme-toggle-btn');
+    const themeSun = document.getElementById('theme-sun');
+    const themeMoon = document.getElementById('theme-moon');
+
+    let bulkFileEntries = [];
+
+    // Apply & Persist Theme
+    function applyTheme(theme) {
+      state.theme = theme;
+      document.documentElement.setAttribute('data-theme', theme);
+      if (theme === 'light') {
+        themeSun.style.display = 'block';
+        themeMoon.style.display = 'none';
+      } else {
+        themeSun.style.display = 'none';
+        themeMoon.style.display = 'block';
+      }
+    }
+
+    async function toggleTheme() {
+      const newTheme = state.theme === 'dark' ? 'light' : 'dark';
+      applyTheme(newTheme);
+      await saveSetting('theme', newTheme);
+    }
+
+    themeToggleBtn.addEventListener('click', toggleTheme);
+
+    // Save Setting to Database Envelope
+    async function saveSetting(key, value) {
+      const now = Date.now();
+      const settingId = 'setting_' + key;
+      const existingIdx = databaseArray.findIndex(r => r.id === settingId);
+
+      if (existingIdx >= 0) {
+        databaseArray[existingIdx] = {
+          ...databaseArray[existingIdx],
+          updatedAt: now,
+          data: { key, value },
+          updatedKeys: { key: now, value: now, deleted: now }
+        };
+      } else {
+        databaseArray.push({
+          id: settingId,
+          table: 'settings',
+          updatedAt: now,
+          deleted: false,
+          data: { key, value },
+          updatedKeys: { key: now, value: now, deleted: now }
+        });
+      }
+      await saveLocalData(databaseArray);
+      scheduleCloudSync();
+    }
+
+    // Set View Mode
+    async function setViewMode(mode) {
+      state.viewMode = mode;
+      const viewGridBtn = document.getElementById('view-grid-btn');
+      const viewListBtn = document.getElementById('view-list-btn');
+
+      if (mode === 'list') {
+        catalogContainer.className = 'catalog-container list-view';
+        viewListBtn.classList.add('active');
+        viewGridBtn.classList.remove('active');
+      } else {
+        catalogContainer.className = 'catalog-container grid-view';
+        viewGridBtn.classList.add('active');
+        viewListBtn.classList.remove('active');
+      }
+      await saveSetting('viewMode', mode);
+    }
+
+    // Helper: Dynamic Color Hashing for Tags
+    function getTagHue(tagStr) {
+      let hash = 0;
+      for (let i = 0; i < tagStr.length; i++) {
+        hash = tagStr.charCodeAt(i) + ((hash << 5) - hash);
+      }
+      return Math.abs(hash % 360);
+    }
+
+    // Helper: Star Rating SVGs
+    function renderStarsHtml(rating, emptyClass = 'empty') {
+      let starsHtml = '';
+      const fullStar = `<svg xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 24 24"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>`;
+
+      for (let i = 1; i <= 5; i++) {
+        if (i <= rating) {
+          starsHtml += fullStar;
+        } else {
+          starsHtml += `<svg xmlns="http://www.w3.org/2000/svg" class="${emptyClass}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11.049 2.927c.3-.9 1.39-1.2 1.62 0l2.366 5.565 5.962.628c.954.1 1.294 1.25.64 1.832l-4.596 4.12 1.48 5.753c.24.93-1.077 1.8-1.82 1.27L12 18.2l-4.9 2.87c-.742.53-2.06-.34-1.82-1.27l1.48-5.753-4.596-4.12c-.654-.582-.314-1.73.64-1.832l5.962-.628L11.049 2.927z"/></svg>`;
+        }
+      }
+      return starsHtml;
+    }
+
+    // Interactive Rating Stars
+    function bindInteractiveStars(containerId, initialValue, callbackStateKey) {
+      const container = document.getElementById(containerId);
+      if (!container) return;
+      container.innerHTML = '';
+
+      for (let i = 1; i <= 5; i++) {
+        const star = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        star.setAttribute('viewBox', '0 0 24 24');
+        star.setAttribute('fill', i <= initialValue ? 'currentColor' : 'none');
+        star.setAttribute('stroke', 'currentColor');
+        star.setAttribute('stroke-width', '2');
+        star.classList.toggle('active', i <= initialValue);
+
+        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        path.setAttribute('stroke-linecap', 'round');
+        path.setAttribute('stroke-linejoin', 'round');
+        path.setAttribute('d', 'M11.049 2.927c.3-.9 1.39-1.2 1.62 0l2.366 5.565 5.962.628c.954.1 1.294 1.25.64 1.832l-4.596 4.12 1.48 5.753c.24.93-1.077 1.8-1.82 1.27L12 18.2l-4.9 2.87c-.742.53-2.06-.34-1.82-1.27l1.48-5.753-4.596-4.12c-.654-.582-.314-1.73.64-1.832l5.962-.628L11.049 2.927z');
+        star.appendChild(path);
+
+        star.dataset.value = i;
+        star.addEventListener('click', () => {
+          state[callbackStateKey] = i;
+          bindInteractiveStars(containerId, i, callbackStateKey);
+        });
+
+        container.appendChild(star);
+      }
+    }
+
+    // Helper: Read Local File into Base64 Data URL
+    function readFileAsDataURL(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(reader.error || new Error('Failed to read file'));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function cleanTitleFromUrl(urlStr) {
+      try {
+        const url = new URL(urlStr);
+        let filename = url.pathname.substring(url.pathname.lastIndexOf('/') + 1);
+        if (filename.includes('photo-')) return "Photo Ref " + Math.floor(Math.random() * 1000);
+        filename = filename.split('.')[0];
+        if (!filename) return "Untitled Image";
+        filename = decodeURIComponent(filename).replace(/[-_]/g, ' ');
+        return filename.charAt(0).toUpperCase() + filename.slice(1);
+      } catch (e) {
+        return "Linked Image";
+      }
+    }
+
+    function cleanTitleFromFilename(filename) {
+      let name = filename.replace(/\.[^/.]+$/, '').replace(/[-_]/g, ' ').trim();
+      if (!name) return "Uploaded Image";
+      return name.charAt(0).toUpperCase() + name.slice(1);
+    }
+
+    // Escape HTML
+    function escapeHTML(str) {
+      return String(str).replace(/[&<>'"]/g, t => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[t] || t));
+    }
+
+    // Update Stats Dashboard
+    function updateStats() {
+      const activeImages = databaseArray.filter(r => isImageRecord(r) && !r.deleted && !localDeletedImagesMap.has(r.id));
+      statTotal.textContent = activeImages.length;
+
+      const favCount = activeImages.filter(r => r.data && r.data.favorite).length;
+      statFavs.textContent = favCount;
+
+      const allTags = new Set();
+      activeImages.forEach(r => {
+        if (r.data && Array.isArray(r.data.tags)) {
+          r.data.tags.forEach(t => allTags.add(t.toLowerCase().trim()));
+        }
+      });
+      statTags.textContent = allTags.size;
+
+      // Update Tag Filter Options
+      const currentSelected = filterTag.value;
+      filterTag.innerHTML = '<option value="">All Tags</option>';
+      Array.from(allTags).sort().forEach(tag => {
+        if (tag) {
+          const opt = document.createElement('option');
+          opt.value = tag;
+          opt.textContent = `#${tag}`;
+          if (tag === currentSelected) opt.selected = true;
+          filterTag.appendChild(opt);
+        }
+      });
+    }
+
+    // Render Catalog
+    function renderCatalog() {
+      const scrollPos = window.scrollY;
+
+      const activeImageEnvelopes = databaseArray.filter(r => isImageRecord(r) && !r.deleted && !localDeletedImagesMap.has(r.id));
+
+      // 1. Filter
+      let filtered = activeImageEnvelopes.filter(r => {
+        const d = r.data || {};
+        const text = state.filters.search.toLowerCase().trim();
+        const matchSearch = !text ||
+          (d.title && d.title.toLowerCase().includes(text)) ||
+          (d.description && d.description.toLowerCase().includes(text)) ||
+          (Array.isArray(d.tags) && d.tags.some(t => t.toLowerCase().includes(text)));
+
+        const matchTag = !state.filters.tag ||
+          (Array.isArray(d.tags) && d.tags.some(t => t.toLowerCase() === state.filters.tag));
+
+        const matchStatus = !state.filters.status || d.status === state.filters.status;
+
+        const matchRating = !state.filters.rating || (Number(d.rating) || 0) >= state.filters.rating;
+
+        return matchSearch && matchTag && matchStatus && matchRating;
+      });
+
+      // 2. Sort
+      const [sortKey, direction] = state.sort.split('-');
+      filtered.sort((a, b) => {
+        const dA = a.data || {};
+        const dB = b.data || {};
+        let valA = dA[sortKey] !== undefined ? dA[sortKey] : a[sortKey];
+        let valB = dB[sortKey] !== undefined ? dB[sortKey] : b[sortKey];
+
+        if (typeof valA === 'string') {
+          valA = valA.toLowerCase();
+          valB = valB.toLowerCase();
+        }
+
+        if (valA < valB) return direction === 'asc' ? -1 : 1;
+        if (valA > valB) return direction === 'asc' ? 1 : -1;
+        return 0;
+      });
+
+      // 3. Render
+      catalogContainer.innerHTML = '';
+
+      if (filtered.length === 0) {
+        emptyState.style.display = 'flex';
+        catalogContainer.style.display = 'none';
+        updateStats();
+        window.scrollTo(0, scrollPos);
+        return;
+      }
+
+      emptyState.style.display = 'none';
+      catalogContainer.style.display = 'grid';
+
+      filtered.forEach(r => {
+        const d = r.data || {};
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.dataset.id = r.id;
+
+        card.addEventListener('dblclick', (e) => {
+          toggleFavorite(r.id, e);
+        });
+
+        card.addEventListener('click', (e) => {
+          if (e.target.closest('.card-actions-overlay') || e.target.closest('.action-icon-btn')) {
+            return;
+          }
+          openDetailsDrawer(r.id);
+        });
+
+        let tagsHtml = '';
+        if (Array.isArray(d.tags)) {
+          d.tags.slice(0, 3).forEach(tag => {
+            const hue = getTagHue(tag);
+            tagsHtml += `<span class="tag-pill" style="background: hsla(${hue}, 70%, 50%, 0.1); color: hsl(${hue}, 85%, 65%); border-color: hsla(${hue}, 70%, 50%, 0.25);">#${escapeHTML(tag)}</span>`;
+          });
+          if (d.tags.length > 3) {
+            tagsHtml += `<span class="tag-pill" style="background: var(--bg-input); color: var(--text-muted);">+${d.tags.length - 3}</span>`;
+          }
+        }
+
+        let badgeClass = 'badge-review';
+        if (d.status === 'Active') badgeClass = 'badge-active';
+        if (d.status === 'Archived') badgeClass = 'badge-archived';
+
+        const starsHtml = renderStarsHtml(Number(d.rating) || 0);
+        const isFavClass = d.favorite ? 'active' : '';
+
+        card.innerHTML = `
+          <div class="card-img-wrapper">
+            <div class="img-placeholder" id="placeholder-${r.id}">
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+              </svg>
+              <span style="font-size: 0.75rem;">Loading image...</span>
+            </div>
+            <img class="card-img" src="${escapeHTML(d.url || '')}" alt="${escapeHTML(d.title || 'Image')}" loading="lazy" id="img-${r.id}">
+
+            <div class="card-actions-overlay">
+              <button class="action-icon-btn fav-btn ${isFavClass}" onclick="toggleFavorite('${r.id}', event)" title="Toggle Favorite">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 24 24" style="width: 1.1rem; height: 1.1rem;">
+                  <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+                </svg>
+              </button>
+              <button class="action-icon-btn" onclick="openDetailsDrawer('${r.id}')" title="View details & edit">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" style="width: 1.1rem; height: 1.1rem;">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="card-info">
+            <div class="card-title-row">
+              <h4 class="card-title" title="${escapeHTML(d.title || '')}">${escapeHTML(d.title || 'Untitled Image')}</h4>
+              <span class="card-status-badge ${badgeClass}">${escapeHTML(d.status || 'To Review')}</span>
+            </div>
+
+            <p class="card-desc">${escapeHTML(d.description || 'No description provided.')}</p>
+
+            <div class="card-rating-tags">
+              <div class="rating-stars">${starsHtml}</div>
+              <div class="tags-container">${tagsHtml}</div>
+            </div>
+          </div>
+        `;
+
+        catalogContainer.appendChild(card);
+
+        // Image Load Handlers
+        const imgEl = document.getElementById(`img-${r.id}`);
+        const phEl = document.getElementById(`placeholder-${r.id}`);
+
+        if (imgEl && phEl) {
+          imgEl.onload = function() {
+            imgEl.classList.add('loaded');
+            phEl.style.display = 'none';
+          };
+          imgEl.onerror = function() {
+            phEl.className = 'img-placeholder error';
+            phEl.innerHTML = `
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+              </svg>
+              <span style="font-weight: 600; font-size: 0.75rem;">Failed to load</span>
+            `;
+          };
+        }
+      });
+
+      updateStats();
+      window.scrollTo(0, scrollPos);
+    }
+
+    async function updateDataState(newData, saveLocal = true) {
+      databaseArray = newData.filter(r => {
+        if (isImageRecord(r) && (r.deleted || localDeletedImagesMap.has(r.id))) {
+          return false;
+        }
+        return true;
+      });
+      if (saveLocal) {
+        await saveLocalData(databaseArray);
+      }
+      renderCatalog();
+    }
+
+    // Toggle Favorite
+    async function toggleFavorite(id, event) {
+      if (event) event.stopPropagation();
+      const now = Date.now();
+
+      databaseArray = databaseArray.map(r => {
+        if (r.id === id) {
+          const currentFav = r.data ? !!r.data.favorite : false;
+          return {
+            ...r,
+            updatedAt: now,
+            data: { ...r.data, favorite: !currentFav },
+            updatedKeys: { ...(r.updatedKeys || {}), favorite: now }
+          };
+        }
+        return r;
+      });
+
+      await updateDataState(databaseArray, true);
+      scheduleCloudSync(true);
+    }
+
+    // ==========================================
+    // SIDEBAR / DETAILS DRAWER OPERATIONS
+    // ==========================================
+    function openDetailsDrawer(id) {
+      const rec = databaseArray.find(r => r.id === id);
+      if (!rec || !rec.data) return;
+
+      document.getElementById('edit-id').value = rec.id;
+      document.getElementById('edit-title').value = rec.data.title || '';
+      document.getElementById('edit-url').value = rec.data.url || '';
+      document.getElementById('edit-status').value = rec.data.status || 'To Review';
+      document.getElementById('edit-tags').value = (rec.data.tags || []).join(', ');
+      document.getElementById('edit-notes').value = rec.data.description || '';
+
+      const drawerImg = document.getElementById('drawer-image');
+      drawerImg.src = rec.data.url || '';
+
+      state.activeEditStars = Number(rec.data.rating) || 0;
+      bindInteractiveStars('edit-stars', state.activeEditStars, 'activeEditStars');
+
+      detailsDrawer.classList.add('open');
+      drawerBackdrop.classList.add('open');
+    }
+
+    function closeDetailsDrawer() {
+      detailsDrawer.classList.remove('open');
+      drawerBackdrop.classList.remove('open');
+    }
+
+    async function saveDrawerDetails() {
+      const id = document.getElementById('edit-id').value;
+      const title = document.getElementById('edit-title').value.trim();
+      const url = document.getElementById('edit-url').value.trim();
+      const status = document.getElementById('edit-status').value;
+      const notes = document.getElementById('edit-notes').value.trim();
+
+      const rawTags = document.getElementById('edit-tags').value;
+      const tags = rawTags.split(',').map(t => t.trim().toLowerCase()).filter(t => t !== '');
+
+      if (!url || !title) {
+        alert("Please provide both Title and URL!");
+        return;
+      }
+
+      const now = Date.now();
+      databaseArray = databaseArray.map(r => {
+        if (r.id === id) {
+          return {
+            ...r,
+            updatedAt: now,
+            data: {
+              ...r.data,
+              title,
+              url,
+              status,
+              rating: state.activeEditStars,
+              tags,
+              description: notes
+            },
+            updatedKeys: {
+              ...(r.updatedKeys || {}),
+              title: now,
+              url: now,
+              status: now,
+              rating: now,
+              tags: now,
+              description: now
+            }
+          };
+        }
+        return r;
+      });
+
+      await updateDataState(databaseArray, true);
+      closeDetailsDrawer();
+      scheduleCloudSync(true);
+    }
+
+    // PERMANENT DELETION (INDEXEDDB & GOOGLE DRIVE)
+    async function deleteDrawerItem() {
+      const id = document.getElementById('edit-id').value;
+      if (!confirm("Are you sure you want to permanently delete this image? This cannot be undone.")) return;
+
+      const now = Date.now();
+      localDeletedImagesMap.set(id, now);
+      saveLocalDeletedImages();
+      localImageUploadTracker.delete(id);
+
+      databaseArray = databaseArray.filter(r => r.id !== id);
+      await saveLocalData(databaseArray);
+
+      closeDetailsDrawer();
+      renderCatalog();
+      scheduleCloudSync(true);
+    }
+
+    // ==========================================
+    // MODAL OPERATIONS
+    // ==========================================
+    function toggleModal(modalEl, show) {
+      if (show) modalEl.classList.add('open');
+      else modalEl.classList.remove('open');
+    }
+
+    function openAddSingleModal() {
+      state.activeAddStars = 0;
+      bindInteractiveStars('add-stars', 0, 'activeAddStars');
+      document.getElementById('add-single-form').reset();
+      resetAddFilePreview();
+      toggleModal(modalAddSingle, true);
+    }
+
+    function resetAddFilePreview() {
+      const fileInput = document.getElementById('add-file-input');
+      const previewWrap = document.getElementById('add-file-preview-wrap');
+      const preview = document.getElementById('add-file-preview');
+      if (fileInput) fileInput.value = '';
+      if (preview) preview.src = '';
+      if (previewWrap) previewWrap.style.display = 'none';
+    }
+
+    async function handleAddFileInput(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      try {
+        const dataUrl = await readFileAsDataURL(file);
+        document.getElementById('add-url').value = dataUrl;
+
+        const titleField = document.getElementById('add-title');
+        if (!titleField.value.trim()) {
+          titleField.value = cleanTitleFromFilename(file.name);
+        }
+
+        const preview = document.getElementById('add-file-preview');
+        preview.src = dataUrl;
+        document.getElementById('add-file-preview-wrap').style.display = 'block';
+      } catch (err) {
+        alert('Failed to read file from device.');
+      }
+    }
+
+    async function submitSingleImage() {
+      const url = document.getElementById('add-url').value.trim();
+      let title = document.getElementById('add-title').value.trim();
+      const status = document.getElementById('add-status').value;
+      const rawTags = document.getElementById('add-tags').value;
+      const notes = document.getElementById('add-notes').value.trim();
+
+      if (!url) {
+        alert("Please provide an image URL or upload an image file.");
+        return;
+      }
+
+      if (!title) title = cleanTitleFromUrl(url);
+
+      const tags = rawTags.split(',').map(t => t.trim().toLowerCase()).filter(t => t !== '');
+      const now = Date.now();
+
+      const newRecord = {
+        id: 'img_' + now.toString(36) + '_' + Math.random().toString(36).substr(2, 5),
+        table: 'images',
+        updatedAt: now,
+        deleted: false,
+        data: {
+          title,
+          url,
+          status,
+          rating: state.activeAddStars,
+          tags,
+          description: notes,
+          favorite: false,
+          dateAdded: now
+        },
+        updatedKeys: {
+          title: now,
+          url: now,
+          status: now,
+          rating: now,
+          tags: now,
+          description: now,
+          favorite: now,
+          dateAdded: now,
+          deleted: now
+        }
+      };
+
+      databaseArray.unshift(newRecord);
+      await updateDataState(databaseArray, true);
+      toggleModal(modalAddSingle, false);
+      scheduleCloudSync(true);
+    }
+
+    function openBulkModal() {
+      bulkFileEntries = [];
+      document.getElementById('bulk-textarea').value = '';
+      const fileInput = document.getElementById('bulk-file-input');
+      const countEl = document.getElementById('bulk-file-count');
+      if (fileInput) fileInput.value = '';
+      if (countEl) countEl.textContent = '';
+      toggleModal(modalBulk, true);
+    }
+
+    async function handleBulkFileInput(e) {
+      const files = Array.from(e.target.files);
+      const countEl = document.getElementById('bulk-file-count');
+      bulkFileEntries = [];
+
+      if (files.length === 0) {
+        if (countEl) countEl.textContent = '';
+        return;
+      }
+
+      if (countEl) countEl.textContent = `Reading ${files.length} file(s)...`;
+      try {
+        for (const file of files) {
+          const dataUrl = await readFileAsDataURL(file);
+          bulkFileEntries.push({ title: cleanTitleFromFilename(file.name), dataUrl });
+        }
+        if (countEl) countEl.textContent = `${bulkFileEntries.length} file(s) ready to import.`;
+      } catch (err) {
+        if (countEl) countEl.textContent = 'Failed to read one or more files.';
+      }
+    }
+
+    async function submitBulkImport() {
+      const content = document.getElementById('bulk-textarea').value;
+      const defaultStatus = document.getElementById('bulk-status').value;
+      const rawTags = document.getElementById('bulk-tags').value;
+
+      const lines = content.split('\n').map(l => l.trim()).filter(l => l.startsWith('http://') || l.startsWith('https://') || l.startsWith('data:image'));
+
+      if (lines.length === 0 && bulkFileEntries.length === 0) {
+        alert("Nothing to import. Paste URLs or select image files.");
+        return;
+      }
+
+      const defaultTags = rawTags.split(',').map(t => t.trim().toLowerCase()).filter(t => t !== '');
+      const now = Date.now();
+      let added = 0;
+
+      lines.forEach((url, idx) => {
+        const cleanTitle = cleanTitleFromUrl(url);
+        const itemTS = now - idx * 1000;
+        const newRecord = {
+          id: 'img_' + itemTS.toString(36) + '_' + Math.random().toString(36).substr(2, 5),
+          table: 'images',
+          updatedAt: itemTS,
+          deleted: false,
+          data: {
+            title: cleanTitle,
+            url: url,
+            status: defaultStatus,
+            rating: 3,
+            tags: [...defaultTags],
+            description: `Imported via bulk tool on ${new Date().toLocaleDateString()}.`,
+            favorite: false,
+            dateAdded: itemTS
+          },
+          updatedKeys: {
+            title: itemTS,
+            url: itemTS,
+            status: itemTS,
+            rating: itemTS,
+            tags: itemTS,
+            description: itemTS,
+            favorite: itemTS,
+            dateAdded: itemTS,
+            deleted: itemTS
+          }
+        };
+        databaseArray.unshift(newRecord);
+        added++;
+      });
+
+      bulkFileEntries.forEach((entry, idx) => {
+        const itemTS = now - (lines.length + idx) * 1000;
+        const newRecord = {
+          id: 'img_' + itemTS.toString(36) + '_' + Math.random().toString(36).substr(2, 5),
+          table: 'images',
+          updatedAt: itemTS,
+          deleted: false,
+          data: {
+            title: entry.title,
+            url: entry.dataUrl,
+            status: defaultStatus,
+            rating: 3,
+            tags: [...defaultTags],
+            description: `Uploaded from device on ${new Date().toLocaleDateString()}.`,
+            favorite: false,
+            dateAdded: itemTS
+          },
+          updatedKeys: {
+            title: itemTS,
+            url: itemTS,
+            status: itemTS,
+            rating: itemTS,
+            tags: itemTS,
+            description: itemTS,
+            favorite: itemTS,
+            dateAdded: itemTS,
+            deleted: itemTS
+          }
+        };
+        databaseArray.unshift(newRecord);
+        added++;
+      });
+
+      await updateDataState(databaseArray, true);
+      toggleModal(modalBulk, false);
+      scheduleCloudSync(true);
+      alert(`Successfully imported ${added} images!`);
+    }
+
+    // Fullscreen Lightbox
+    function openLightboxFromDrawer() {
+      const imgUrl = document.getElementById('drawer-image').src;
+      const imgTitle = document.getElementById('edit-title').value;
+
+      document.getElementById('lightbox-image').src = imgUrl;
+      document.getElementById('lightbox-caption').textContent = imgTitle;
+      toggleModal(modalLightbox, true);
+    }
+
+    function handleLightboxBackdropClick(e) {
+      if (e.target === modalLightbox) {
+        toggleModal(modalLightbox, false);
+      }
+    }
+
+    // Filter and Sort Handlers
+    function handleSearchInput(e) {
+      state.filters.search = e.target.value;
+      renderCatalog();
+    }
+
+    function handleTagFilterChange(e) {
+      state.filters.tag = e.target.value;
+      renderCatalog();
+    }
+
+    function handleStatusFilterChange(e) {
+      state.filters.status = e.target.value;
+      renderCatalog();
+    }
+
+    function handleRatingFilterChange(e) {
+      state.filters.rating = Number(e.target.value) || 0;
+      renderCatalog();
+    }
+
+    function handleSortChange(e) {
+      state.sort = e.target.value;
+      renderCatalog();
+    }
+
+    // Load Deterministic 50 Sample Images
+    async function loadSampleDataHandler() {
+      if (databaseArray.filter(r => isImageRecord(r)).length > 0) {
+        if (!confirm("This will load the 50 sample images into your library. Proceed?")) return;
+      }
+
+      // Convert sample images to deterministic data envelopes with updatedAt: 0
+      const sampleEnvelopes = SAMPLE_IMAGES.map(sample => ({
+        id: sample.id,
+        table: 'images',
+        updatedAt: 0, // Baseline timestamp as required by cursorrules rule 9
+        deleted: false,
+        data: {
+          title: sample.title,
+          url: sample.url,
+          status: sample.status,
+          rating: sample.rating,
+          tags: [...sample.tags],
+          description: sample.description,
+          favorite: !!sample.favorite,
+          dateAdded: Date.now()
+        },
+        updatedKeys: {
+          title: 0,
+          url: 0,
+          status: 0,
+          rating: 0,
+          tags: 0,
+          description: 0,
+          favorite: 0,
+          dateAdded: 0,
+          deleted: 0
+        }
+      }));
+
+      // Merge samples without overwriting existing settings
+      const settings = databaseArray.filter(r => !isImageRecord(r));
+      databaseArray = [...sampleEnvelopes, ...settings];
+
+      await updateDataState(databaseArray, true);
+      scheduleCloudSync(true);
+    }
+
+    // Export Data JSON
+    function exportData() {
+      const activeImages = databaseArray.filter(r => isImageRecord(r) && !r.deleted);
+      if (activeImages.length === 0) return alert("No image data to export.");
+      const exportPayload = activeImages.map(r => r.data || {});
+      const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(exportPayload, null, 2));
+      const a = document.createElement('a');
+      a.setAttribute("href", dataStr);
+      a.setAttribute("download", EXPORT_FILENAME);
+      a.click();
+    }
+
+    // Import JSON Modal
+    function triggerImportModal() {
+      document.getElementById('import-textarea').value = '';
+      document.getElementById('import-file-input').value = '';
+      toggleModal(modalImport, true);
+    }
+
+    function handleJsonFileSelect(evt) {
+      const file = evt.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        document.getElementById('import-textarea').value = e.target.result;
+      };
+      reader.readAsText(file);
+    }
+
+    async function submitJsonRestore() {
+      const raw = document.getElementById('import-textarea').value.trim();
+      if (!raw) return alert("Please provide JSON data.");
+
+      try {
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed)) return alert("Invalid JSON format. Must be an array of image items.");
+
+        const now = Date.now();
+        const newEnvelopes = parsed.map((item, idx) => {
+          const itemTS = now + idx;
+          return {
+            id: item.id || ('img_' + itemTS.toString(36) + '_' + Math.random().toString(36).substr(2, 5)),
+            table: 'images',
+            updatedAt: now, // Mandated by rule 7 of cursorrules
+            deleted: false,
+            data: {
+              title: item.title || cleanTitleFromUrl(item.url || ''),
+              url: item.url || '',
+              status: item.status || 'Active',
+              rating: Number(item.rating) || 3,
+              tags: Array.isArray(item.tags) ? item.tags : [],
+              description: item.description || '',
+              favorite: !!item.favorite,
+              dateAdded: Number(item.dateAdded) || now
+            },
+            updatedKeys: {
+              title: now,
+              url: now,
+              status: now,
+              rating: now,
+              tags: now,
+              description: now,
+              favorite: now,
+              dateAdded: now,
+              deleted: now
+            }
+          };
+        });
+
+        const settings = databaseArray.filter(r => !isImageRecord(r));
+        databaseArray = [...newEnvelopes, ...settings];
+
+        await updateDataState(databaseArray, true);
+        toggleModal(modalImport, false);
+        scheduleCloudSync(true);
+        alert(`Successfully imported ${newEnvelopes.length} images! ✅`);
+      } catch (err) {
+        alert("Failed to parse JSON backup: " + err.message);
+      }
+    }
+
+    // Wipe All Saved Data
+    async function clearAllData() {
+      if (confirm("🚨 DANGER: Are you sure you want to permanently clear all local and cloud data? This cannot be undone!")) {
+        const now = Date.now();
+
+        databaseArray.forEach(r => {
+          if (isImageRecord(r)) {
+            localDeletedImagesMap.set(r.id, now);
+            localImageUploadTracker.delete(r.id);
+          }
+        });
+        saveLocalDeletedImages();
+
+        databaseArray = databaseArray.filter(r => !isImageRecord(r)).map(r => ({
+          ...r,
+          deleted: true,
+          updatedAt: now,
+          updatedKeys: { ...(r.updatedKeys || {}), deleted: now }
+        }));
+
+        await saveLocalData(databaseArray);
+        renderCatalog();
+        scheduleCloudSync(true);
+        alert("All image data wiped successfully.");
+      }
+    }
+
+    // =========================================================================
+    // SECTION 2: GOOGLE DRIVE REALTIME CLOUD SYNC ENGINE
+    // =========================================================================
+    const CLIENT_ID = '305632493984-9q07n0i677ku1btdds1scke8pam5ag3s.apps.googleusercontent.com';
+    const SCOPES = 'https://www.googleapis.com/auth/drive.appdata';
+
+    let tokenClient;
+    let gapiInited = false;
+    let gisimInited = false;
+    let accessToken = null;
+    let silentRefreshTimeout = null;
+    let isRefreshingToken = false;
+    let needsManualReconnect = false;
+
+    let syncDebounceTimeout = null;
+    let isSyncingInProgress = false;
+    let hasPendingSyncRequest = false;
+    let hasUnsavedChanges = false;
+    let lastSyncedTimestamp = null;
+    let syncTimerInterval = null;
+
+    function setSyncStatus(text, type = '') {
+      const el = document.getElementById('syncStatusIndicator');
+      if (el) {
+        if (!text) {
+          el.style.display = 'none';
+        } else {
+          el.style.display = 'inline-flex';
+          el.innerText = text;
+          el.className = 'sync-status ' + type;
+
+          if (type !== 'error') {
+            el.style.cursor = 'default';
+            el.onclick = null;
+          } else {
+            el.style.cursor = "pointer";
+            el.onclick = () => {
+              if (needsManualReconnect) {
+                setSyncStatus("Connecting...", "active");
+                tokenClient.requestAccessToken({ prompt: '' });
+              } else {
+                setSyncStatus("Syncing...", "active");
+                pullAndMergeCloudData();
+              }
+            };
+          }
+        }
+      }
+    }
+
+    function updateSyncStatusDisplay() {
+      if (!lastSyncedTimestamp) return;
+      const diffMin = Math.floor((Date.now() - lastSyncedTimestamp) / 60000);
+      if (diffMin < 1) {
+        setSyncStatus("✅ Synced Just Now", "active");
+      } else {
+        setSyncStatus(`☁️ Last synced ${diffMin} min ago`, "active");
+      }
+    }
+
+    function startRelativeSyncTimer() {
+      if (syncTimerInterval) clearInterval(syncTimerInterval);
+      syncTimerInterval = setInterval(updateSyncStatusDisplay, 60000);
+    }
+
+    function gapiLoaded() {
+      gapi.load('client', async () => {
+        await gapi.client.init({ discoveryDocs: ['https://www.googleapis.com/discovery/v1/apis/drive/v3/rest'] });
+        gapiInited = true;
+        evaluateRoutingSession();
+      });
+    }
+
+    function gisLoaded() {
+      tokenClient = google.accounts.oauth2.initTokenClient({
+        client_id: CLIENT_ID,
+        scope: SCOPES,
+        callback: async (resp) => {
+          isRefreshingToken = false;
+          if (silentRefreshTimeout) {
+            clearTimeout(silentRefreshTimeout);
+            silentRefreshTimeout = null;
+          }
+
+          if (resp.error !== undefined) {
+            needsManualReconnect = true;
+            triggerReconnectState();
+            return;
+          }
+
+          needsManualReconnect = false;
+          accessToken = resp.access_token;
+          gapi.client.setToken({ access_token: accessToken });
+
+          localStorage.setItem(LS_KEY_TOKEN, accessToken);
+          localStorage.setItem(LS_KEY_EXPIRY, (Date.now() + (resp.expires_in * 1000)).toString());
+          localStorage.setItem(LS_KEY_LINKED, 'true');
+
+          updateAuthUI(true);
+          setSyncStatus("Cloud Synced ✅", "active");
+
+          await pullAndMergeCloudData();
+        },
+      });
+      gisimInited = true;
+      evaluateRoutingSession();
+    }
+    window.addEventListener('load', () => { gapiLoaded(); gisLoaded(); });
+
+    async function ensureValidToken() {
+      if (localStorage.getItem(LS_KEY_LINKED) !== 'true') return false;
+      const expiry = parseInt(localStorage.getItem(LS_KEY_EXPIRY) || '0');
+
+      if (accessToken && Date.now() < expiry - 60000) {
+        return true;
+      }
+
+      const cachedToken = localStorage.getItem(LS_KEY_TOKEN);
+      if (cachedToken && Date.now() < expiry - 60000) {
+        accessToken = cachedToken;
+        gapi.client.setToken({ access_token: accessToken });
+        return true;
+      }
+
+      if (tokenClient && !isRefreshingToken) {
+        return new Promise((resolve) => {
+          isRefreshingToken = true;
+          const prevCallback = tokenClient.callback;
+          const timeout = setTimeout(() => {
+            isRefreshingToken = false;
+            tokenClient.callback = prevCallback;
+            needsManualReconnect = true;
+            triggerReconnectState();
+            resolve(false);
+          }, 5000);
+
+          tokenClient.callback = (resp) => {
+            clearTimeout(timeout);
+            isRefreshingToken = false;
+            tokenClient.callback = prevCallback;
+            if (resp && resp.access_token) {
+              needsManualReconnect = false;
+              accessToken = resp.access_token;
+              gapi.client.setToken({ access_token: accessToken });
+              localStorage.setItem(LS_KEY_TOKEN, accessToken);
+              localStorage.setItem(LS_KEY_EXPIRY, (Date.now() + (resp.expires_in * 1000)).toString());
+              updateAuthUI(true);
+              resolve(true);
+            } else {
+              needsManualReconnect = true;
+              triggerReconnectState();
+              resolve(false);
+            }
+          };
+
+          try {
+            tokenClient.requestAccessToken({ prompt: 'none' });
+          } catch (err) {
+            clearTimeout(timeout);
+            isRefreshingToken = false;
+            tokenClient.callback = prevCallback;
+            needsManualReconnect = true;
+            triggerReconnectState();
+            resolve(false);
+          }
+        });
+      }
+
+      return !!accessToken;
+    }
+
+    function evaluateRoutingSession() {
+      if (!gapiInited || !gisimInited) return;
+
+      if (localStorage.getItem(LS_KEY_LINKED) === 'true') {
+        const cachedToken = localStorage.getItem(LS_KEY_TOKEN);
+        const expiry = parseInt(localStorage.getItem(LS_KEY_EXPIRY) || '0');
+
+        if (cachedToken && Date.now() < expiry) {
+          accessToken = cachedToken;
+          gapi.client.setToken({ access_token: accessToken });
+          updateAuthUI(true);
+          setSyncStatus("Cloud Synced ✅", "active");
+          pullAndMergeCloudData();
+        } else {
+          if (isRefreshingToken) return;
+
+          const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || window.innerWidth < 768;
+          updateAuthUI(true);
+
+          if (isMobile) {
+            needsManualReconnect = true;
+            triggerReconnectState();
+          } else {
+            isRefreshingToken = true;
+            setSyncStatus("Reconnecting...", "active");
+
+            silentRefreshTimeout = setTimeout(() => {
+              console.warn("Silent refresh timed out.");
+              isRefreshingToken = false;
+              needsManualReconnect = true;
+              triggerReconnectState();
+            }, 4000);
+
+            tokenClient.requestAccessToken({ prompt: 'none' });
+          }
+        }
+      } else {
+        updateAuthUI(false);
+      }
+    }
+
+    function triggerReconnectState() {
+      setSyncStatus("Session Expired - Tap to Reconnect 🔄", "error");
+    }
+
+    function updateAuthUI(isConnected) {
+      const authBtn = document.getElementById('authBtn');
+      authBtn.disabled = false;
+
+      if (isConnected) {
+        authBtn.textContent = 'Disconnect';
+        authBtn.className = 'btn btn-secondary btn-sm btn-danger-text';
+      } else {
+        authBtn.textContent = 'Connect Drive';
+        authBtn.className = 'btn btn-primary btn-sm';
+        setSyncStatus("", "");
+      }
+    }
+
+    function handleAuthClick() {
+      if (localStorage.getItem(LS_KEY_LINKED) === 'true') {
+        accessToken = null;
+        isRefreshingToken = false;
+        needsManualReconnect = false;
+        mainBackupFileId = null;
+        deletedImagesFileId = null;
+        cloudImageFilesMap.clear();
+        localImageUploadTracker.clear();
+        localDeletedImagesMap.clear();
+        saveLocalDeletedImages();
+
+        localStorage.setItem(LS_KEY_LINKED, 'false');
+        localStorage.removeItem(LS_KEY_TOKEN);
+        localStorage.removeItem(LS_KEY_EXPIRY);
+
+        updateAuthUI(false);
+        databaseArray = [];
+        saveLocalData(databaseArray);
+        renderCatalog();
+      } else {
+        if (!gapiInited || !gisimInited) return alert("System booting. Please retry in a moment.");
+        setSyncStatus("Connecting...", "active");
+        tokenClient.requestAccessToken({ prompt: 'select_account consent' });
+      }
+    }
+
+    async function deleteCloudFile(fileId) {
+      if (!fileId || !accessToken) return false;
+      try {
+        await gapi.client.drive.files.delete({ fileId: fileId });
+        return true;
+      } catch (err) {
+        if (err.status === 404) return true;
+        console.error(`Failed to delete cloud file ${fileId}:`, err);
+        return false;
+      }
+    }
+
+    async function uploadDeletedImagesRegistry(registryMap) {
+      if (localStorage.getItem(LS_KEY_LINKED) !== 'true' || !accessToken) return false;
+      try {
+        if (!deletedImagesFileId) {
+          const listResp = await gapi.client.drive.files.list({
+            q: `name = '${DELETED_IMAGES_FILENAME}' and trashed = false`,
+            spaces: 'appDataFolder',
+            fields: 'files(id)'
+          });
+          if (listResp.result.files && listResp.result.files.length > 0) {
+            deletedImagesFileId = listResp.result.files[0].id;
+          } else {
+            const createResp = await gapi.client.drive.files.create({
+              resource: {
+                name: DELETED_IMAGES_FILENAME,
+                parents: ['appDataFolder'],
+                mimeType: 'application/octet-stream'
+              },
+              fields: 'id'
+            });
+            deletedImagesFileId = createResp.result.id;
+          }
+        }
+
+        const payload = { deletedImages: Object.fromEntries(registryMap) };
+        const jsonText = JSON.stringify(payload);
+        const compressedBlob = await compressString(jsonText);
+
+        const uploadResp = await fetch(`https://www.googleapis.com/upload/drive/v3/files/${deletedImagesFileId}?uploadType=media`, {
+          method: 'PATCH',
+          headers: {
+            'Authorization': `Bearer ${accessToken}`,
+            'Content-Type': 'application/octet-stream'
+          },
+          body: compressedBlob
+        });
+
+        if (!uploadResp.ok) throw new Error(`Upload deleted images registry failed: ${uploadResp.status}`);
+        return true;
+      } catch (err) {
+        console.error("uploadDeletedImagesRegistry failed:", err);
+        return false;
+      }
+    }
+
+    async function uploadNonImageData(records) {
+      if (localStorage.getItem(LS_KEY_LINKED) !== 'true' || !accessToken) return false;
+      try {
+        if (!mainBackupFileId) {
+          const listResp = await gapi.client.drive.files.list({
+            q: `name = '${MAIN_BACKUP_FILENAME}' and trashed = false`,
+            spaces: 'appDataFolder',
+            fields: 'files(id)'
+          });
+          if (listResp.result.files && listResp.result.files.length > 0) {
+            mainBackupFileId = listResp.result.files[0].id;
+          } else {
+            const createResp = await gapi.client.drive.files.create({
+              resource: {
+                name: MAIN_BACKUP_FILENAME,
+                parents: ['appDataFolder'],
+                mimeType: 'application/octet-stream'
+              },
+              fields: 'id'
+            });
+            mainBackupFileId = createResp.result.id;
+          }
+        }
+
+        const payload = { records: records };
+        const jsonText = JSON.stringify(payload);
+        const compressedBlob = await compressString(jsonText);
+
+        const uploadResp = await fetch(`https://www.googleapis.com/upload/drive/v3/files/${mainBackupFileId}?uploadType=media`, {
+          method: 'PATCH',
+          headers: {
+            'Authorization': `Bearer ${accessToken}`,
+            'Content-Type': 'application/octet-stream'
+          },
+          body: compressedBlob
+        });
+
+        if (!uploadResp.ok) throw new Error(`Upload non-image data failed: ${uploadResp.status}`);
+        return true;
+      } catch (err) {
+        console.error("uploadNonImageData failed:", err);
+        return false;
+      }
+    }
+
+    async function uploadSingleImageRecord(imageRecord) {
+      if (localStorage.getItem(LS_KEY_LINKED) !== 'true' || !accessToken) return false;
+      try {
+        const fileName = getImageFilename(imageRecord.id);
+        let fileId = null;
+
+        if (cloudImageFilesMap.has(imageRecord.id)) {
+          fileId = cloudImageFilesMap.get(imageRecord.id).id;
+        } else {
+          const listResp = await gapi.client.drive.files.list({
+            q: `name = '${fileName}' and trashed = false`,
+            spaces: 'appDataFolder',
+            fields: 'files(id)'
+          });
+          if (listResp.result.files && listResp.result.files.length > 0) {
+            fileId = listResp.result.files[0].id;
+          } else {
+            const createResp = await gapi.client.drive.files.create({
+              resource: {
+                name: fileName,
+                parents: ['appDataFolder'],
+                mimeType: 'application/octet-stream'
+              },
+              fields: 'id'
+            });
+            fileId = createResp.result.id;
+          }
+          cloudImageFilesMap.set(imageRecord.id, { id: fileId, name: fileName });
+        }
+
+        const payload = { record: imageRecord };
+        const jsonText = JSON.stringify(payload);
+        const compressedBlob = await compressString(jsonText);
+
+        const uploadResp = await fetch(`https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=media`, {
+          method: 'PATCH',
+          headers: {
+            'Authorization': `Bearer ${accessToken}`,
+            'Content-Type': 'application/octet-stream'
+          },
+          body: compressedBlob
+        });
+
+        if (!uploadResp.ok) throw new Error(`Upload image ${imageRecord.id} failed: ${uploadResp.status}`);
+        return true;
+      } catch (err) {
+        console.error(`uploadSingleImageRecord (${imageRecord.id}) failed:`, err);
+        return false;
+      }
+    }
+
+    // =========================================================================
+    // FULL BIDIRECTIONAL SYNC & CONFLICT RESOLUTION
+    // =========================================================================
+    async function pullAndMergeCloudData() {
+      const hasValidToken = await ensureValidToken();
+      if (!hasValidToken || !accessToken) return false;
+
+      try {
+        // STEP 1: Pull remote file list
+        setSyncStatus("Checking Cloud...", "active");
+        const listResponse = await gapi.client.drive.files.list({
+          spaces: 'appDataFolder',
+          q: 'trashed = false',
+          fields: 'files(id, name, modifiedTime)',
+          pageSize: 1000
+        });
+
+        const allCloudFiles = listResponse.result.files || [];
+
+        const mainFile = allCloudFiles.find(f => f.name === MAIN_BACKUP_FILENAME);
+        mainBackupFileId = mainFile ? mainFile.id : null;
+
+        const delFile = allCloudFiles.find(f => f.name === DELETED_IMAGES_FILENAME);
+        deletedImagesFileId = delFile ? delFile.id : null;
+
+        const cloudImageFiles = allCloudFiles.filter(f => f.name.startsWith(IMAGE_FILE_PREFIX) && f.name.endsWith(GZ_EXT));
+        cloudImageFilesMap = new Map();
+        cloudImageFiles.forEach(f => {
+          const recId = getRecordIdFromImageFilename(f.name);
+          if (recId) cloudImageFilesMap.set(recId, f);
+        });
+
+        // STEP 2: Pull & Merge Deleted Images Registry
+        let cloudDeletedMap = new Map();
+        if (deletedImagesFileId) {
+          try {
+            const delResp = await fetch(`https://www.googleapis.com/drive/v3/files/${deletedImagesFileId}?alt=media`, {
+              headers: { 'Authorization': `Bearer ${accessToken}` }
+            });
+            if (delResp.ok) {
+              const blob = await delResp.blob();
+              const jsonText = await decompressBlob(blob);
+              const parsed = JSON.parse(jsonText);
+              if (parsed && parsed.deletedImages && typeof parsed.deletedImages === 'object') {
+                Object.entries(parsed.deletedImages).forEach(([k, v]) => {
+                  cloudDeletedMap.set(k, Number(v));
+                });
+              }
+            }
+          } catch (e) {
+            console.error("Error reading deleted_images registry:", e);
+          }
+        }
+
+        let deletedImagesRegistryChanged = false;
+        cloudDeletedMap.forEach((ts, id) => {
+          const localTS = localDeletedImagesMap.get(id) || 0;
+          if (!localDeletedImagesMap.has(id) || ts > localTS) {
+            localDeletedImagesMap.set(id, ts);
+            deletedImagesRegistryChanged = true;
+          }
+        });
+        localDeletedImagesMap.forEach((ts, id) => {
+          const cloudTS = cloudDeletedMap.get(id) || 0;
+          if (!cloudDeletedMap.has(id) || ts > cloudTS) {
+            deletedImagesRegistryChanged = true;
+          }
+        });
+        saveLocalDeletedImages();
+
+        // STEP 3: Enforce Image Deletions (Purge Local & Google Drive)
+        databaseArray = databaseArray.filter(r => {
+          if (isImageRecord(r) && (r.deleted || localDeletedImagesMap.has(r.id))) {
+            localImageUploadTracker.delete(r.id);
+            return false;
+          }
+          return true;
+        });
+
+        for (const [deletedId] of localDeletedImagesMap) {
+          if (cloudImageFilesMap.has(deletedId)) {
+            const cFile = cloudImageFilesMap.get(deletedId);
+            setSyncStatus("Cleaning deleted image in cloud...", "active");
+            await deleteCloudFile(cFile.id);
+            cloudImageFilesMap.delete(deletedId);
+          }
+        }
+
+        if (deletedImagesRegistryChanged || (!deletedImagesFileId && localDeletedImagesMap.size > 0)) {
+          await uploadDeletedImagesRegistry(localDeletedImagesMap);
+        }
+
+        // STEP 4: Pull & Merge Non-Image Records (Settings & Tags)
+        let remoteNonImageRecords = [];
+        if (mainBackupFileId) {
+          setSyncStatus("Downloading cloud settings...", "active");
+          const downloadResp = await fetch(`https://www.googleapis.com/drive/v3/files/${mainBackupFileId}?alt=media`, {
+            headers: { 'Authorization': `Bearer ${accessToken}` }
+          });
+          if (downloadResp.ok) {
+            const blob = await downloadResp.blob();
+            const jsonText = await decompressBlob(blob);
+            const remotePayload = JSON.parse(jsonText);
+            remoteNonImageRecords = remotePayload.records || [];
+          }
+        }
+
+        const localNonImageRecords = databaseArray.filter(r => !isImageRecord(r));
+        const cloudNonImageMap = new Map();
+        remoteNonImageRecords.forEach(item => cloudNonImageMap.set(item.id, item));
+
+        const localNonImageMap = new Map();
+        localNonImageRecords.forEach(item => localNonImageMap.set(item.id, item));
+
+        const allNonImageIds = new Set([...cloudNonImageMap.keys(), ...localNonImageMap.keys()]);
+        const finalMergedNonImageRecords = [];
+        let localNonImageHasNewerEdits = false;
+
+        if (!mainBackupFileId && localNonImageRecords.length > 0) {
+          localNonImageHasNewerEdits = true;
+        }
+
+        for (const id of allNonImageIds) {
+          const localItem = localNonImageMap.get(id);
+          const cloudItem = cloudNonImageMap.get(id);
+          if (!cloudItem) {
+            finalMergedNonImageRecords.push(localItem);
+            localNonImageHasNewerEdits = true;
+          } else if (!localItem) {
+            finalMergedNonImageRecords.push(cloudItem);
+          } else {
+            const merged = mergeRecords(localItem, cloudItem);
+            finalMergedNonImageRecords.push(merged);
+            if (isLocalNewerInMerge(localItem, cloudItem)) {
+              localNonImageHasNewerEdits = true;
+            }
+          }
+        }
+
+        // STEP 5: Pull & Merge Active Image Records (Separate Files)
+        const localImageRecords = databaseArray.filter(r => isImageRecord(r) && !localDeletedImagesMap.has(r.id));
+        const localImageMap = new Map();
+        localImageRecords.forEach(r => localImageMap.set(r.id, r));
+
+        const activeCloudImageIds = [...cloudImageFilesMap.keys()].filter(id => !localDeletedImagesMap.has(id));
+        const allActiveImageIds = new Set([...activeCloudImageIds, ...localImageMap.keys()]);
+        const finalMergedImageRecords = [];
+        const imagesToUpload = [];
+
+        for (const imgId of allActiveImageIds) {
+          if (localDeletedImagesMap.has(imgId)) continue;
+
+          const cloudFileInfo = cloudImageFilesMap.get(imgId);
+          const localImg = localImageMap.get(imgId);
+
+          if (!cloudFileInfo) {
+            if (localImg) {
+              finalMergedImageRecords.push(localImg);
+              imagesToUpload.push(localImg);
+            }
+          } else if (!localImg) {
+            setSyncStatus(`Downloading image...`, "active");
+            const imgDownloadResp = await fetch(`https://www.googleapis.com/drive/v3/files/${cloudFileInfo.id}?alt=media`, {
+              headers: { 'Authorization': `Bearer ${accessToken}` }
+            });
+            if (imgDownloadResp.ok) {
+              const blob = await imgDownloadResp.blob();
+              const jsonText = await decompressBlob(blob);
+              const parsed = JSON.parse(jsonText);
+              const remoteRecord = parsed.record || parsed;
+              if (!remoteRecord.deleted && !localDeletedImagesMap.has(remoteRecord.id)) {
+                finalMergedImageRecords.push(remoteRecord);
+                localImageUploadTracker.set(imgId, remoteRecord.updatedAt || Date.now());
+              }
+            }
+          } else {
+            const cloudModTime = cloudFileInfo.modifiedTime ? new Date(cloudFileInfo.modifiedTime).getTime() : 0;
+            const lastUploadedTime = localImageUploadTracker.get(imgId) || 0;
+
+            if (cloudModTime > (localImg.updatedAt || 0) + 1000 && cloudModTime > lastUploadedTime + 1000) {
+              const imgDownloadResp = await fetch(`https://www.googleapis.com/drive/v3/files/${cloudFileInfo.id}?alt=media`, {
+                headers: { 'Authorization': `Bearer ${accessToken}` }
+              });
+              if (imgDownloadResp.ok) {
+                const blob = await imgDownloadResp.blob();
+                const jsonText = await decompressBlob(blob);
+                const parsed = JSON.parse(jsonText);
+                const remoteRecord = parsed.record || parsed;
+                const merged = mergeRecords(localImg, remoteRecord);
+                finalMergedImageRecords.push(merged);
+                if (isLocalNewerInMerge(localImg, remoteRecord)) {
+                  imagesToUpload.push(merged);
+                } else {
+                  localImageUploadTracker.set(imgId, merged.updatedAt || Date.now());
+                }
+              } else {
+                finalMergedImageRecords.push(localImg);
+              }
+            } else {
+              finalMergedImageRecords.push(localImg);
+              if ((localImg.updatedAt || 0) > lastUploadedTime) {
+                imagesToUpload.push(localImg);
+              }
+            }
+          }
+        }
+
+        // STEP 6: Save Full Merged State to IndexedDB & Update View
+        const finalMergedAllRecords = [...finalMergedNonImageRecords, ...finalMergedImageRecords];
+        await updateDataState(finalMergedAllRecords, true);
+
+        // Apply settings if present in merged records
+        const themeSetting = finalMergedNonImageRecords.find(r => r.id === 'setting_theme');
+        if (themeSetting && themeSetting.data && themeSetting.data.value) {
+          applyTheme(themeSetting.data.value);
+        }
+
+        const viewModeSetting = finalMergedNonImageRecords.find(r => r.id === 'setting_viewMode');
+        if (viewModeSetting && viewModeSetting.data && viewModeSetting.data.value) {
+          setViewMode(viewModeSetting.data.value);
+        }
+
+        // STEP 7: Selective Push
+        let success = true;
+
+        if (localNonImageHasNewerEdits) {
+          setSyncStatus("Saving settings...", "active");
+          const res = await uploadNonImageData(finalMergedNonImageRecords);
+          if (!res) success = false;
+        }
+
+        if (imagesToUpload.length > 0) {
+          for (let i = 0; i < imagesToUpload.length; i++) {
+            const imgRec = imagesToUpload[i];
+            setSyncStatus(`Saving image (${i + 1}/${imagesToUpload.length})...`, "active");
+            const res = await uploadSingleImageRecord(imgRec);
+            if (!res) {
+              success = false;
+            } else {
+              localImageUploadTracker.set(imgRec.id, imgRec.updatedAt || Date.now());
+            }
+          }
+        }
+
+        if (success) {
+          lastSyncedTimestamp = Date.now();
+          updateSyncStatusDisplay();
+          startRelativeSyncTimer();
+        }
+
+        return success;
+      } catch (err) {
+        console.error("Sync pull execution exception:", err);
+        const msg = !navigator.onLine ? "Sync paused - Offline\nTap to reconnect" : "Sync Paused ⚠️";
+        setSyncStatus(msg, "error");
+        if (err.status === 401) {
+          localStorage.setItem(LS_KEY_EXPIRY, '0');
+          evaluateRoutingSession();
+        }
+        return false;
+      }
+    }
+
+    function scheduleCloudSync(immediate = false) {
+      if (localStorage.getItem(LS_KEY_LINKED) !== 'true') return;
+
+      hasUnsavedChanges = true;
+      setSyncStatus("Saving to Cloud...", "active");
+
+      if (syncDebounceTimeout) {
+        clearTimeout(syncDebounceTimeout);
+        syncDebounceTimeout = null;
+      }
+
+      if (immediate) {
+        triggerSyncNow();
+      } else {
+        syncDebounceTimeout = setTimeout(triggerSyncNow, 400);
+      }
+    }
+
+    async function triggerSyncNow() {
+      if (syncDebounceTimeout) {
+        clearTimeout(syncDebounceTimeout);
+        syncDebounceTimeout = null;
+      }
+
+      if (isSyncingInProgress) {
+        hasPendingSyncRequest = true;
+        return;
+      }
+
+      isSyncingInProgress = true;
+      hasPendingSyncRequest = false;
+
+      try {
+        const success = await pullAndMergeCloudData();
+        if (success) {
+          hasUnsavedChanges = false;
+        }
+      } catch (err) {
+        console.error("Sync execution error during triggerSyncNow:", err);
+      } finally {
+        isSyncingInProgress = false;
+        if (hasPendingSyncRequest) {
+          triggerSyncNow();
+        }
+      }
+    }
+
+    // =========================================================================
+    // SECTION 3: MICRO-INTERACTION SYNC ENGINE (OPTION 4)
+    // =========================================================================
+    let lastInteractionSyncTime = Date.now();
+    const SYNC_COOLDOWN_MS = 300000; // 5 minutes
+
+    function handleMicroInteraction() {
+      if (localStorage.getItem(LS_KEY_LINKED) !== 'true' || !accessToken) return;
+      if (isRefreshingToken || needsManualReconnect) return;
+
+      const expiry = parseInt(localStorage.getItem(LS_KEY_EXPIRY) || '0');
+      if (Date.now() >= expiry) {
+        evaluateRoutingSession();
+        return;
+      }
+
+      const now = Date.now();
+      if (now - lastInteractionSyncTime > SYNC_COOLDOWN_MS) {
+        lastInteractionSyncTime = now;
+        if (!isSyncingInProgress && !syncDebounceTimeout) {
+          setSyncStatus("Checking...", "active");
+          triggerSyncNow();
+        }
+      }
+    }
+
+    window.addEventListener('mousemove', handleMicroInteraction);
+    window.addEventListener('keydown', handleMicroInteraction);
+    window.addEventListener('touchstart', handleMicroInteraction, { passive: true });
+    window.addEventListener('focus', handleMicroInteraction);
+
+    window.addEventListener('beforeunload', (e) => {
+      if (hasUnsavedChanges) {
+        e.preventDefault();
+        e.returnValue = 'You have unsaved changes syncing to the cloud. Are you sure you want to leave?';
+      }
+    });
+
+    // =========================================================================
+    // INITIALIZATION
+    // =========================================================================
+    document.addEventListener('DOMContentLoaded', async () => {
+      if (localStorage.getItem(LS_KEY_LINKED) === 'true') {
+        const authBtn = document.getElementById('authBtn');
+        authBtn.textContent = 'Syncing...';
+        authBtn.className = 'btn btn-secondary btn-sm';
+        authBtn.disabled = true;
+        setSyncStatus("Connecting to Drive...", "active");
+      }
+
+      await loadLocalData();
+
+      // Read saved settings
+      const themeSetting = databaseArray.find(r => r.id === 'setting_theme');
+      if (themeSetting && themeSetting.data && themeSetting.data.value) {
+        applyTheme(themeSetting.data.value);
+      } else {
+        if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) {
+          applyTheme('light');
+        } else {
+          applyTheme('dark');
+        }
+      }
+
+      const viewModeSetting = databaseArray.find(r => r.id === 'setting_viewMode');
+      if (viewModeSetting && viewModeSetting.data && viewModeSetting.data.value) {
+        setViewMode(viewModeSetting.data.value);
+      }
+
+      renderCatalog();
+    });
+  </script>
+</body>
+
+</html>
